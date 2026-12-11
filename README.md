@@ -1,2 +1,45 @@
 # VeloCycleWeb
 Page Web Coach velocycle
+
+
+Page web (HTML + JavaScript, sans framework) qui guide une séance de vélo stationnaire,
+téléphone en paysage sur le guidon.
+
+## Fichiers
+- `index.html` : les trois écrans (accueil, entraînement, fin)
+- `style.css` : mise en page paysage, gros chiffres
+- `app.js` : minuterie, silhouette et route (Canvas), coach vocale, bips, pause, plein écran, écran allumé
+- `seances/mixte-25min.json` : la séance fixe de la V1
+
+## Essayer
+La page doit être servie en HTTP(S) (le fichier JSON est lu par `fetch`) :
+```
+python3 -m http.server 8000      # puis http://localhost:8000
+```
+Sur le téléphone, il faut HTTPS (écran toujours allumé, plus tard Bluetooth) : GitHub Pages.
+
+Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
+
+## Pendant la séance
+- Toucher l'écran (ou geste retour, ou quitter l'appli) : pause.
+- Pause : Reprendre (décompte 3-2-1), Recommencer l'intervalle, Terminer (toucher deux fois).
+
+## Format d'une séance
+```json
+{
+  "nom": "Mixte 25 min",
+  "type": "hiit",                // ou "cardio" (voix plus douce)
+  "segments": [
+    { "nom": "Échauffement", "duree": 180, "terrain": "plat", "effort": 3,
+      "cadence": [80, 90], "position": "assis", "mains": "centre", "zone": 1,
+      "message": "Texte dit et affiché par la coach" },
+    { "repeter": 4, "segments": [ { ... }, { ... } ] }
+  ]
+}
+```
+- `terrain` : plat, faux-plat, montee, montee-raide, descente (pente de la route)
+- `effort` 1-10 : couleur (≤2 bleu, 3-5 vert, 6-8 orange, 9-10 rouge, posture sprint)
+- `position` : assis ou debout · `mains` : centre, cotes, bout
+- `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
+
+Une autre séance peut être chargée depuis l'accueil (« Charger une séance (JSON) »), elle est mémorisée.

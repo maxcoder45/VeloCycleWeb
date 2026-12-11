@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1322">
+<title>Vélo coach</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ Accueil ============ -->
+<section id="accueil" class="ecran actif">
+  <div class="accueil-grille">
+    <div class="colonne">
+      <h1>Vélo coach</h1>
+      <p class="sous">Version 1 · séance fixe</p>
+      <div class="carte">
+        <h2 id="seance-nom">Chargement…</h2>
+        <p id="seance-info" class="petit"></p>
+        <canvas id="apercu"></canvas>
+        <p id="seance-erreur" class="erreur cache"></p>
+      </div>
+      <button id="commencer" class="principal" disabled>Commencer</button>
+    </div>
+    <div class="colonne">
+      <div class="carte reglages">
+        <label>Voix de la coach
+          <select id="choix-voix"></select>
+        </label>
+        <label>Mode
+          <select id="mode-voix">
+            <option value="complete">Voix complète</option>
+            <option value="annonces">Annonces seulement</option>
+            <option value="coupee">Voix coupée</option>
+          </select>
+        </label>
+        <button id="tester-voix" class="secondaire">Tester la voix</button>
+        <p id="avis-voix" class="petit"></p>
+      </div>
+      <div class="carte reglages">
+        <label class="bouton-fichier secondaire">Charger une séance (JSON)
+          <input type="file" id="fichier-json" accept=".json,application/json">
+        </label>
+        <button id="seance-base" class="lien cache">Revenir à la séance de base</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Entraînement ============ -->
+<section id="entrainement" class="ecran">
+  <div class="col-gauche">
+    <div class="anneau">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="anneau-fond" cx="50" cy="50" r="44"/>
+        <circle id="arc" class="anneau-arc" cx="50" cy="50" r="44"/>
+      </svg>
+      <div class="anneau-texte">
+        <span id="temps-seg">0:00</span>
+        <span id="nom-seg" class="etiquette"></span>
+      </div>
+    </div>
+    <div class="bloc">
+      <div class="etiquette">Cadence</div>
+      <div class="gros" id="cadence">–</div>
+      <div class="etiquette">RPM</div>
+    </div>
+    <div class="bloc">
+      <div class="moyen" id="terrain">–</div>
+      <div class="etiquette" id="posture">–</div>
+    </div>
+    <div class="bloc bloc-effort">
+      <div class="etiquette">Effort <b id="effort-val">–</b>/10</div>
+      <div class="barre-effort" id="barre-effort"></div>
+    </div>
+  </div>
+
+  <div class="centre">
+    <canvas id="scene"></canvas>
+    <div id="pouls" class="coin">
+      <span class="coeur">♥</span> <span id="bpm">--</span>
+      <span class="etiquette" id="zone-cible"></span>
+    </div>
+  </div>
+
+  <div class="col-droite">
+    <div class="bloc">
+      <div class="etiquette">Reste</div>
+      <div class="gros" id="temps-total">0:00</div>
+    </div>
+    <ol id="liste-segments"></ol>
+  </div>
+
+  <div class="banniere"><span id="banniere-texte"></span></div>
+
+  <div id="pause" class="voile cache">
+    <p class="titre-voile">Pause</p>
+    <div class="boutons-pause">
+      <button id="btn-reprendre" class="principal">Reprendre</button>
+      <button id="btn-recommencer" class="secondaire">Recommencer l'intervalle</button>
+      <button id="btn-terminer" class="danger">Terminer</button>
+    </div>
+  </div>
+  <div id="decompte" class="voile voile-clair cache"><span id="decompte-chiffre">3</span></div>
+</section>
+
+<!-- ============ Fin ============ -->
+<section id="fin" class="ecran">
+  <div class="carte fin-carte">
+    <h1 id="fin-titre">Séance terminée</h1>
+    <p id="fin-detail"></p>
+    <button id="btn-accueil" class="principal">Retour à l'accueil</button>
+  </div>
+</section>
+
+<div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
+
+<script src="app.js"></script>
+</body>
+</html>
