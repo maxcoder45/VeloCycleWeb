@@ -237,6 +237,7 @@ const etat = {
   decompteApres: 'debut',
   decompteAffiche: 0,
   ignorerTapJusqua: 0,
+  boutonsActifsA: 0,
   tsPrec: null,
 };
 const segActuel = () => etat.seance?.segs[Math.max(0, etat.idx)];
@@ -367,8 +368,12 @@ function finDecompte() {
 function pause(silencieux = false) {
   if (etat.mode !== 'course' && etat.mode !== 'decompte') return;
   etat.mode = 'pause';
+  // Le toucher qui met en pause ne doit pas « cliquer » le bouton qui apparaît sous le doigt.
+  etat.boutonsActifsA = performance.now() + 700;
   $('decompte').classList.add('cache');
+  $('pause').classList.add('verrouille');
   $('pause').classList.remove('cache');
+  setTimeout(() => $('pause').classList.remove('verrouille'), 700);
   reinitTerminer();
   coach.taire();
   if (!silencieux) coach.dire('Pause. Prends ton temps.', { type: 'annonce', ton: 'calme' });
@@ -862,15 +867,20 @@ function remplirVoix() {
    Événements
    ============================================================ */
 $('commencer').addEventListener('click', demarrer);
-$('btn-reprendre').addEventListener('click', reprendre);
-$('btn-recommencer').addEventListener('click', recommencerIntervalle);
-$('btn-terminer').addEventListener('click', terminerDemande);
+// Les boutons de pause ignorent les touchers reçus juste après l'apparition du menu.
+const siActif = (f) => () => { if (performance.now() >= etat.boutonsActifsA) f(); };
+$('btn-reprendre').addEventListener('click', siActif(reprendre));
+$('btn-recommencer').addEventListener('click', siActif(recommencerIntervalle));
+$('btn-terminer').addEventListener('click', siActif(terminerDemande));
 $('btn-accueil').addEventListener('click', () => { etat.mode = 'accueil'; montrer('accueil'); if (etat.seance) afficherSeance(); });
 
 // Un toucher n'importe où pendant la séance met en pause.
 $('entrainement').addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
-  if ((etat.mode === 'course' || etat.mode === 'decompte') && performance.now() > etat.ignorerTapJusqua) pause();
+  if ((etat.mode === 'course' || etat.mode === 'decompte') && performance.now() > etat.ignorerTapJusqua) {
+    e.preventDefault();
+    pause();
+  }
 });
 document.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' && e.code !== 'Escape') return;
