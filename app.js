@@ -1,7 +1,8 @@
 'use strict';
-/* Vélo coach — Version 1
-   Minuterie, écran d'entraînement, silhouette et route, séance JSON, bips, voix, pause,
-   plein écran et écran toujours allumé. Aucun framework, aucune dépendance. */
+/* Vélo coach — Version 2
+   V1 : minuterie, écran d'entraînement, silhouette et route, bips, voix, pause, plein écran, écran allumé.
+   V2 : vélo de route, tenue au choix, barre de résistance, gabarits 40/20 et Tabata, « Surprends-moi ».
+   Aucun framework, aucune dépendance. Les gabarits sont dans gabarits.js. */
 
 /* ============================================================
    Constantes
@@ -9,18 +10,38 @@
 const PARAMS = new URLSearchParams(location.search);
 // ?x=10 accélère le temps de la séance (pour tester sans pédaler 25 minutes).
 const ACCEL = Math.min(60, Math.max(1, Number(PARAMS.get('x')) || 1));
-const SEANCE_BASE = 'seances/mixte-25min.json';
-const CLE = { voix: 'velo.voix', modeVoix: 'velo.modeVoix', seance: 'velo.seanceJSON' };
+const SEANCE_FIXE = 'seances/mixte-25min.json';
+const CLE = {
+  voix: 'velo.voix', modeVoix: 'velo.modeVoix', seance: 'velo.seanceJSON',
+  gabarit: 'velo.gabarit', duree: 'velo.duree', tenue: 'velo.tenue', teint: 'velo.teint',
+};
 
 const TERRAINS = {
-  'plat':         { nom: 'Plat',         pente: 0 },
-  'faux-plat':    { nom: 'Faux-plat',    pente: 3 },
-  'montee':       { nom: 'Montée',       pente: 6 },
-  'montee-raide': { nom: 'Montée raide', pente: 10 },
-  'descente':     { nom: 'Descente',     pente: -4 },
+  'plat':         { nom: 'Plat',         pente: 0,  resistance: 3 },
+  'faux-plat':    { nom: 'Faux-plat',    pente: 3,  resistance: 5 },
+  'montee':       { nom: 'Montée',       pente: 6,  resistance: 7 },
+  'montee-raide': { nom: 'Montée raide', pente: 10, resistance: 8 },
+  'descente':     { nom: 'Descente',     pente: -4, resistance: 2 },
 };
-const MAINS = { centre: 'mains au centre', cotes: 'mains aux côtés', bout: 'mains au bout' };
+// Prises sur un guidon de route ; les anciens noms (V1) restent acceptés.
+const MAINS = { centre: 'mains au centre', cocottes: 'mains sur les cocottes', bas: 'mains en bas du guidon' };
+const ALIAS_MAINS = { cotes: 'cocottes', bout: 'cocottes', drops: 'bas', haut: 'centre' };
 const COULEURS = { recup: '#3b8cff', endurance: '#2ecc71', effort: '#ff9230', sprint: '#ff3b3b' };
+
+// Tenue : tout sauf le maillot, qui suit l'intensité.
+const TENUES = {
+  'noir-blanc':  { nom: 'Noir et blanc',    cuissard: '#1b1e25', casque: '#f1f3f7', gants: '#1b1e25', souliers: '#f1f3f7' },
+  'marine-gris': { nom: 'Marine et gris',   cuissard: '#1d2b4f', casque: '#c5ccd8', gants: '#1d2b4f', souliers: '#c5ccd8' },
+  'noir-rouge':  { nom: 'Noir et rouge',    cuissard: '#15171c', casque: '#d6303b', gants: '#d6303b', souliers: '#15171c' },
+  'noir-jaune':  { nom: 'Noir et jaune',    cuissard: '#15171c', casque: '#ffd23f', gants: '#15171c', souliers: '#ffd23f' },
+  'blanc':       { nom: 'Tout blanc',       cuissard: '#e8ebf1', casque: '#ffffff', gants: '#e8ebf1', souliers: '#ffffff' },
+};
+const TEINTS = {
+  clair: { nom: 'Clair', peau: '#f1c7a5' },
+  moyen: { nom: 'Moyen', peau: '#d39b72' },
+  fonce: { nom: 'Foncé', peau: '#8d5a3b' },
+  tresFonce: { nom: 'Très foncé', peau: '#5a3825' },
+};
 
 /* ============================================================
    Outils
@@ -37,6 +58,7 @@ const cacheTexte = new Map();
 function texte(el, t) { if (cacheTexte.get(el) !== t) { cacheTexte.set(el, t); el.textContent = t; } }
 function hexVersRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 const rgb = (c, f = 1) => `rgb(${c.map((v) => Math.round(v * f)).join(',')})`;
+const ombre = (hex, f = 0.62) => rgb(hexVersRgb(hex), f);
 
 /* ============================================================
    Séance : lecture du JSON
@@ -52,15 +74,21 @@ function normaliserSegment(s) {
   let cad = Array.isArray(s.cadence) ? s.cadence.map(Number) : [Number(s.cadence)];
   cad = cad.filter((n) => n > 0);
   if (!cad.length) cad = [85];
-  const mains = normaliser(s.mains);
+  let mains = normaliser(s.mains);
+  mains = ALIAS_MAINS[mains] || mains;
+  const effort = borner(Math.round(Number(s.effort) || 3), 1, 10);
+  // Résistance relative 1-10 ; si absente, déduite du terrain.
+  let resistance = Number(s.resistance);
+  if (!(resistance > 0)) resistance = effort <= 2 ? 2 : TERRAINS[terrain].resistance;
   const seg = {
     nom: String(s.nom || 'Segment'),
     duree: Math.max(1, Number(s.duree) || 30),
     terrain,
-    effort: borner(Math.round(Number(s.effort) || 3), 1, 10),
+    effort,
+    resistance: borner(Math.round(resistance), 1, 10),
     cadence: [Math.min(...cad), Math.max(...cad)],
     position: normaliser(s.position) === 'debout' ? 'debout' : 'assis',
-    mains: MAINS[mains] ? mains : 'cotes',
+    mains: MAINS[mains] ? mains : 'cocottes',
     zone: s.zone ?? null,
     message: String(s.message || ''),
     intensite: s.intensite,
@@ -152,7 +180,7 @@ const PHRASES = {
     "Ça monte, mais t'es capable. Respire.",
   ],
   debout: [
-    'Mains au bout du guidon.',
+    'Mains sur les cocottes, prise légère.',
     'Hanches au-dessus de la selle, pas de balancement.',
     'Dos droit, regard devant.',
     'Laisse ton poids descendre dans les pédales.',
@@ -160,18 +188,19 @@ const PHRASES = {
   sprint: [
     'Assez de résistance pour ne pas rebondir sur la selle.',
     'Regard devant, mains détendues.',
+    'En bas du guidon, dos plat, coudes fléchis.',
     'Lâche rien, vite les jambes !',
     'Envoye, envoye !',
   ],
   recup: [
-    'Prends une gorgée d\'eau.',
+    "Prends une gorgée d'eau.",
     'Respire profondément, relâche les épaules.',
     'Laisse redescendre le cœur.',
     'Secoue tes mains, détends ta mâchoire.',
   ],
   general: [
     'Vérifie ta posture : épaules basses, dos long.',
-    'Pense à t\'hydrater.',
+    "Pense à t'hydrater.",
     'Belle job, continue comme ça.',
   ],
   mi: ['On est à mi-chemin ! Continue comme ça.', 'La moitié est faite, lâche pas !'],
@@ -184,7 +213,8 @@ function tirer(banque) {
   const liste = PHRASES[banque];
   const deja = recents.get(banque) || [];
   const dispo = liste.filter((p) => !deja.includes(p));
-  const p = (dispo.length ? dispo : liste)[Math.floor(Math.random() * (dispo.length || liste.length))];
+  const choix = dispo.length ? dispo : liste;
+  const p = choix[Math.floor(Math.random() * choix.length)];
   deja.push(p);
   while (deja.length > Math.max(1, Math.floor(liste.length / 2))) deja.shift();
   recents.set(banque, deja);
@@ -270,7 +300,7 @@ function quitterPleinEcran() {
 }
 
 /* ============================================================
-   Navigation entre écrans
+   Écran d'entraînement : affichage
    ============================================================ */
 function montrer(id) {
   for (const e of document.querySelectorAll('.ecran')) e.classList.toggle('actif', e.id === id);
@@ -288,8 +318,8 @@ function construireListe() {
     li.querySelector('.n').textContent = s.rep ? `${s.nom} ${s.rep}` : s.nom;
     ol.appendChild(li);
   }
-  const barre = $('barre-effort');
-  barre.innerHTML = '<span></span>'.repeat(10);
+  $('barre-effort').innerHTML = '<span></span>'.repeat(10);
+  $('barre-resistance').innerHTML = '<span></span>'.repeat(10);
 }
 
 function majSegmentAffiche(i) {
@@ -310,7 +340,9 @@ function majSegmentAffiche(i) {
   texte($('terrain'), TERRAINS[s.terrain].nom);
   texte($('posture'), `${s.position === 'debout' ? 'Debout' : 'Assis'} · ${MAINS[s.mains]}`);
   texte($('effort-val'), String(s.effort));
+  texte($('resistance-val'), String(s.resistance));
   [...$('barre-effort').children].forEach((sp, k) => sp.classList.toggle('on', k < s.effort));
+  [...$('barre-resistance').children].forEach((sp, k) => sp.classList.toggle('on', k < s.resistance));
   texte($('zone-cible'), s.zone != null ? `zone ${s.zone}` : '');
 }
 
@@ -340,7 +372,7 @@ function demarrer() {
   Object.assign(anim.pose, anim.cible);
   montrer('entrainement');
   redimensionner();
-  coach.dire(`${etat.seance.nom}. Prépare-toi, on part dans 3 secondes.`, { type: 'annonce', ton: 'normal', prioritaire: true });
+  coach.dire(`${etat.seance.nom.replace('·', ',')}. Prépare-toi, on part dans 3 secondes.`, { type: 'annonce', prioritaire: true });
   lancerDecompte('debut');
 }
 
@@ -446,10 +478,12 @@ function debutSegment(i) {
 
   const ton = tonSegment(s);
   const nom = s.rep ? `${s.nom}, ${s.rep.replace('/', ' sur ')}` : s.nom;
+  const res = !prec || prec.resistance !== s.resistance ? `Résistance ${s.resistance}, ` : '';
   let annonce;
   if (s.duree < 12) annonce = s.nom; // segments très courts (Tabata) : un mot suffit
-  else if (prec && (s.intensite === 'effort' || s.intensite === 'sprint') && prec.effort < s.effort) annonce = `Go ! ${nom}. ${phraseCadence(s)}.`;
-  else annonce = `${nom}. ${phraseCadence(s)}.`;
+  else if (s.duree <= 30 && prec && prec.duree <= 30) annonce = `${s.rep && s.intensite !== 'recup' ? nom : s.nom} !`; // enchaînements rapides
+  else if (prec && (s.intensite === 'effort' || s.intensite === 'sprint') && prec.effort < s.effort) annonce = `Go ! ${nom}. ${res}${phraseCadence(s)}.`;
+  else annonce = `${nom}. ${res}${phraseCadence(s)}.`;
   coach.dire(annonce, { type: 'annonce', ton, prioritaire: true });
 
   if (i === etat.seance.dernierEffort && i > 0) coach.dire(tirer('dernier'), { ton: 'motive' });
@@ -468,16 +502,15 @@ function gererTemps() {
   const suiv = segs[i + 1];
   const dans = etat.ecoule - s.debut;
   const reste = s.fin - etat.ecoule;
-  const f = etat.faits;
-  const une = (cle) => (f.has(cle) ? false : (f.add(cle), true));
+  const une = (cle) => (etat.faits.has(cle) ? false : (etat.faits.add(cle), true));
 
-  // Annonce avant le changement
-  if (suiv && s.duree >= 8 && reste <= 5 && une('annonce')) {
+  // Annonce avant le changement (pas sur les segments trop courts, comme le repos Tabata)
+  if (suiv && s.duree >= 15 && reste <= 5 && une('annonce')) {
     let t = `Dans 5 secondes, ${suiv.nom.toLowerCase()} !`;
     if (suiv.position === 'debout' && s.position !== 'debout') t += ' Prépare-toi à te lever.';
     else if (suiv.position !== 'debout' && s.position === 'debout') t += ' On se rassoit.';
-    if (suiv.effort - s.effort >= 2) t += ' Monte la résistance.';
-    else if (s.effort - suiv.effort >= 2) t += ' Baisse la résistance.';
+    if (suiv.resistance - s.resistance >= 2) t += ` Monte la résistance à ${suiv.resistance}.`;
+    else if (s.resistance - suiv.resistance >= 2) t += ` Baisse la résistance à ${suiv.resistance}.`;
     coach.dire(t, { type: 'annonce', ton: tonSegment(suiv), prioritaire: true });
     banniere(t, 5);
   }
@@ -512,31 +545,33 @@ function gererTemps() {
   // Mi-parcours
   if (!etat.miFait && etat.ecoule >= total / 2) {
     etat.miFait = true;
-    if (!(reste <= 6)) coach.dire(tirer('mi'), { ton: 'motive' });
+    if (reste > 6) coach.dire(tirer('mi'), { ton: 'motive' });
   }
 }
 
 /* ============================================================
-   Animation : silhouette et route (Canvas 2D)
+   Animation : vélo de route, cycliste et route (Canvas 2D)
    Repère local : pédalier en (0,0), le vélo regarde vers la droite, y vers le bas.
    ============================================================ */
-const POSES = {
-  assis:  { hx: -24, hy: -80, phi: 40, debout: 0 },
-  montee: { hx: -28, hy: -79, phi: 47, debout: 0 },
-  sprint: { hx: -22, hy: -81, phi: 55, debout: 0 },
-  debout: { hx: -2,  hy: -86, phi: 28, debout: 1 },
+const VELO = {
+  roueArr: [-41, -7], roueAv: [60, -7], rayon: 34,
+  selle: [-14, -62], tete: [46, -64], douille: [49, -50],
 };
-const PRISES = { centre: [33, -88], cotes: [47, -91], bout: [59, -103] };
-const L = { cuisse: 52, tibia: 54, bras: 27, avantBras: 26, tronc: 50, manivelle: 17 };
+// Prises sur le guidon de route (vue de côté)
+const PRISES = { centre: [52, -70], cocottes: [61, -72], bas: [59, -52] };
+const L = { cuisse: 52, tibia: 54, bras: 31, avantBras: 30, tronc: 50, manivelle: 17 };
+const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
 
 function poseCible(s) {
-  let p = POSES.assis;
-  if (s.position === 'debout') p = POSES.debout;
-  else if (s.intensite === 'sprint') p = POSES.sprint;
-  else if (s.terrain.startsWith('montee')) p = POSES.montee;
+  const debout = s.position === 'debout';
+  let hx = -22, hy = -80, allonge = 0.9; // allonge : bras plus ou moins tendus
+  if (debout) { hx = 2; hy = -87; allonge = 0.86; }
+  else if (s.intensite === 'sprint') { hx = -20; allonge = 0.82; }
+  else if (s.terrain.startsWith('montee')) { hx = -25; hy = -79; }
+  if (s.mains === 'bas' && !debout) allonge = Math.min(allonge, 0.84);
   const [mx, my] = PRISES[s.mains];
   return {
-    ...p, mx, my,
+    hx, hy, allonge, mx, my, debout: debout ? 1 : 0,
     pente: TERRAINS[s.terrain].pente,
     couleur: hexVersRgb(COULEURS[s.intensite]),
     sprint: s.intensite === 'sprint' ? 1 : 0,
@@ -546,7 +581,7 @@ function poseCible(s) {
 
 const anim = {
   rpm: 0, angle: 0, defil: 0, t: 0,
-  pose: { hx: -24, hy: -80, phi: 40, debout: 0, mx: 47, my: -91, pente: 0, couleur: [46, 204, 113], sprint: 0 },
+  pose: { hx: -22, hy: -80, allonge: 0.9, mx: 61, my: -72, debout: 0, pente: 0, couleur: [46, 204, 113], sprint: 0 },
   cible: null,
 };
 
@@ -558,17 +593,20 @@ function majAnim(dt) {
     // Cadence : transition progressive, puis rotation calculée sur le temps réel.
     anim.rpm += (c.rpm - anim.rpm) * (1 - Math.exp(-dt / 1.2));
     anim.angle += (anim.rpm / 60) * 2 * Math.PI * dt;
-    anim.defil += anim.rpm * 1.2 * dt;
+    anim.defil += anim.rpm * 1.6 * dt; // la route (et les roues) suivent la cadence
   }
   const k = 1 - Math.exp(-dt * 3);
   const p = anim.pose;
-  for (const cle of ['hx', 'hy', 'phi', 'debout', 'mx', 'my', 'sprint']) p[cle] += (c[cle] - p[cle]) * k;
+  for (const cle of ['hx', 'hy', 'allonge', 'mx', 'my', 'debout', 'sprint']) p[cle] += (c[cle] - p[cle]) * k;
   p.pente += (c.pente - p.pente) * (1 - Math.exp(-dt * 1.5));
   p.couleur = p.couleur.map((v, j) => v + (c.couleur[j] - v) * k);
 }
 
+const tenue = { ...TENUES[localStorage.getItem(CLE.tenue)] || TENUES['noir-blanc'] };
+tenue.peau = (TEINTS[localStorage.getItem(CLE.teint)] || TEINTS.moyen).peau;
+
 const scene = $('scene');
-const g = scene.getContext('2d');
+let g = scene.getContext('2d'); // contexte courant (échangé pour l'aperçu de la tenue)
 let W = 0, H = 0, DPR = 1;
 function redimensionner() {
   const r = scene.getBoundingClientRect();
@@ -579,14 +617,16 @@ function redimensionner() {
 }
 new ResizeObserver(redimensionner).observe(scene);
 
-// Cinématique inverse à deux segments : renvoie l'articulation (genou ou coude).
+// Cinématique inverse à deux segments : renvoie l'articulation (genou, coude ou épaule).
 function ik(ax, ay, bx, by, l1, l2, sens) {
   const dx = bx - ax, dy = by - ay;
-  const d = Math.min(Math.hypot(dx, dy), l1 + l2 - 0.01);
+  const d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(Math.hypot(dx, dy), l1 + l2 - 0.01));
   const a = Math.atan2(dy, dx);
   const al = Math.acos(borner((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
   return [ax + l1 * Math.cos(a + sens * al), ay + l1 * Math.sin(a + sens * al)];
 }
+// Point à une fraction du chemin entre a et b
+const entre = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 function trait(pts, largeur, couleur) {
   g.beginPath();
   g.moveTo(pts[0][0], pts[0][1]);
@@ -595,154 +635,222 @@ function trait(pts, largeur, couleur) {
   g.strokeStyle = couleur;
   g.stroke();
 }
+function disque(p, r, couleur) {
+  g.beginPath();
+  g.arc(p[0], p[1], r, 0, Math.PI * 2);
+  g.fillStyle = couleur;
+  g.fill();
+}
 
-function dessinerJambe(hanche, angle, couleur, proche) {
+function dessinerRoue(centre, rot) {
+  const [cx, cy] = centre;
+  const R = VELO.rayon;
+  g.beginPath();
+  g.arc(cx, cy, R - 2, 0, Math.PI * 2);
+  g.lineWidth = 5;
+  g.strokeStyle = '#11151f'; // pneu
+  g.stroke();
+  g.beginPath();
+  g.arc(cx, cy, R - 6, 0, Math.PI * 2);
+  g.lineWidth = 3;
+  g.strokeStyle = '#7d889f'; // jante
+  g.stroke();
+  for (let k = 0; k < 8; k++) {
+    const a = rot + (k * Math.PI) / 4;
+    trait([[cx, cy], [cx + (R - 7) * Math.cos(a), cy + (R - 7) * Math.sin(a)]], 0.8, '#9aa5bb');
+  }
+  disque(centre, 3, '#c9d2e3');
+}
+
+function dessinerVelo() {
+  const cadre = '#d5dce9';
+  const { roueArr, roueAv, selle, tete, douille } = VELO;
+  const rot = anim.defil / VELO.rayon; // les roues tournent avec la route
+  dessinerRoue(roueArr, rot);
+  dessinerRoue(roueAv, rot);
+  // plateau
+  g.beginPath();
+  g.arc(0, 0, 10, 0, Math.PI * 2);
+  g.lineWidth = 2.5;
+  g.strokeStyle = '#8f9ab0';
+  g.stroke();
+  trait([[0, 0], roueArr], 1.5, '#6c7790'); // chaîne (simplifiée)
+  // cadre
+  trait([[0, 0], roueArr], 4, cadre);    // base
+  trait([selle, roueArr], 3.5, cadre);   // haubans
+  trait([[0, 0], selle], 5, cadre);      // tube de selle
+  trait([selle, tete], 5, cadre);        // tube horizontal
+  trait([[0, 0], douille], 6, cadre);    // tube diagonal
+  trait([tete, douille], 6, cadre);      // douille de direction
+  trait([douille, [57, -26], roueAv], 4, cadre); // fourche
+  // tige et selle
+  trait([selle, [-17, -72]], 4, '#8f9ab0');
+  trait([[-30, -75], [-8, -74]], 6, '#2a2f3a');
+  // potence et cintre (vue de côté : dessus, cocotte, courbe du bas)
+  trait([tete, [52, -70]], 4.5, cadre);
+  g.beginPath();
+  g.moveTo(52, -70);
+  g.lineTo(60, -71);
+  g.quadraticCurveTo(68, -70, 66, -60);
+  g.quadraticCurveTo(64, -50, 56, -51);
+  g.lineWidth = 4;
+  g.strokeStyle = '#2a2f3a';
+  g.stroke();
+  trait([[59, -71], [64, -76]], 5, '#2a2f3a'); // cocotte
+  disque([0, 0], 4.5, cadre);
+}
+
+function dessinerJambe(hanche, angle, proche) {
+  const f = proche ? 1 : 0.62;
+  const cuissard = ombre(tenue.cuissard, f), peau = ombre(tenue.peau, f), soulier = ombre(tenue.souliers, f);
   const pied = [L.manivelle * Math.cos(angle), L.manivelle * Math.sin(angle)];
   const genou = ik(hanche[0], hanche[1], pied[0], pied[1], L.cuisse, L.tibia, -1);
   // si la pédale est hors de portée, le pied s'arrête au bout du tibia
   const vx = pied[0] - genou[0], vy = pied[1] - genou[1], n = Math.hypot(vx, vy) || 1;
   const cheville = [genou[0] + (vx / n) * Math.min(n, L.tibia), genou[1] + (vy / n) * Math.min(n, L.tibia)];
   // manivelle et pédale
-  trait([[0, 0], pied], 5, proche ? '#d5dbe8' : '#6b7690');
-  trait([[pied[0] - 7, pied[1]], [pied[0] + 7, pied[1]]], 4, proche ? '#d5dbe8' : '#6b7690');
-  trait([hanche, genou], 13, couleur);
-  trait([genou, cheville], 10, couleur);
-  trait([[cheville[0] - 3, cheville[1] - 1], [cheville[0] + 10, cheville[1] + 1]], 7, couleur);
-}
-
-function dessinerVelo(angle) {
-  const cadre = '#aab4c8';
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  // base et pieds
-  trait([[-58, 42], [74, 42]], 6, cadre);
-  trait([[-48, 42], [-12, -22]], 6, cadre);
-  trait([[70, 42], [52, 6]], 6, cadre);
-  // volant d'inertie
-  g.beginPath();
-  g.arc(52, 6, 22, 0, Math.PI * 2);
-  g.fillStyle = '#1b2234';
-  g.fill();
-  g.lineWidth = 4;
-  g.strokeStyle = cadre;
-  g.stroke();
-  for (let k = 0; k < 3; k++) {
-    const a = angle * 2.5 + (k * Math.PI * 2) / 3;
-    trait([[52, 6], [52 + 18 * Math.cos(a), 6 + 18 * Math.sin(a)]], 2, '#56627d');
-  }
-  // carter de chaîne, cadre, tige de selle, potence
-  trait([[0, 0], [52, 6]], 9, '#39445a');
-  trait([[-12, -22], [0, 0]], 6, cadre);
-  trait([[-12, -22], [40, -30]], 7, cadre);
-  trait([[-12, -22], [-26, -70]], 5, cadre);
-  trait([[40, -30], [36, -84]], 6, cadre);
-  // selle
-  trait([[-40, -74], [-14, -73]], 7, '#5a647c');
-  // guidon
-  trait([[36, -84], [30, -88], [50, -92], [60, -104]], 5, cadre);
-  g.beginPath();
-  g.arc(0, 0, 5, 0, Math.PI * 2);
-  g.fillStyle = cadre;
-  g.fill();
+  const metal = proche ? '#d5dce9' : '#6b7690';
+  trait([[0, 0], pied], 4.5, metal);
+  trait([[pied[0] - 6, pied[1]], [pied[0] + 6, pied[1]]], 3.5, metal);
+  // cuisse en cuissard, mollet nu, soulier
+  trait([hanche, genou], 13, cuissard);
+  trait([genou, cheville], 9.5, peau);
+  trait([genou, entre(genou, cheville, 0.12)], 10, cuissard); // bas du cuissard au genou
+  trait([[cheville[0] - 4, cheville[1] - 2], [cheville[0] + 10, cheville[1] + 1]], 7, soulier);
 }
 
 function dessinerCycliste(angle) {
   const p = anim.pose;
-  const coul = rgb(p.couleur);
-  const coulLoin = rgb(p.couleur, 0.62);
+  const maillot = rgb(p.couleur);
   // respiration : léger mouvement du tronc, plus rapide quand l'effort monte
   const periode = p.sprint > 0.5 ? 1.6 : 3.4;
   const souffle = Math.sin((anim.t * 2 * Math.PI) / periode);
   // debout : la hanche suit un peu le coup de pédale
   const hanche = [
     p.hx + p.debout * 1.5 * Math.sin(angle * 2),
-    p.hy + p.debout * 2.5 * Math.cos(angle * 2) + souffle * 0.4,
+    p.hy + p.debout * 1.5 * Math.cos(angle * 2) + souffle * 0.4,
   ];
-  const phi = ((p.phi + souffle * 1.2) * Math.PI) / 180;
-  const u = [Math.sin(phi), -Math.cos(phi)];
-  const epaule = [hanche[0] + u[0] * L.tronc, hanche[1] + u[1] * L.tronc - souffle * 0.6];
   const main = [p.mx, p.my];
+  const brasTot = L.bras + L.avantBras;
+  // l'épaule se place pour que la main atteigne la prise, bras plus ou moins tendus
+  const epaule = ik(hanche[0], hanche[1], main[0], main[1], L.tronc, brasTot * (p.allonge + souffle * 0.012), -1);
+  const ux = (epaule[0] - hanche[0]) / L.tronc, uy = (epaule[1] - hanche[1]) / L.tronc;
+  const centreTete = [epaule[0] + ux * 12 + 6, epaule[1] + uy * 12 - 4];
 
-  dessinerJambe(hanche, angle + Math.PI, coulLoin, false); // jambe éloignée
-  dessinerVelo(angle);
-  // tronc
-  trait([hanche, epaule], 17, coul);
-  // tête (sans visage)
+  dessinerJambe(hanche, angle + Math.PI, false); // jambe éloignée
+  dessinerVelo();
+  // tronc : maillot, avec le cuissard à la taille
+  trait([hanche, epaule], 18, maillot);
+  disque(hanche, 9, tenue.cuissard);
+  // tête sans visage et casque
+  disque(centreTete, 10, tenue.peau);
+  g.save();
+  g.translate(centreTete[0], centreTete[1]);
+  g.rotate(Math.atan2(uy, ux) + Math.PI / 2 - 0.35);
   g.beginPath();
-  g.arc(epaule[0] + u[0] * 16 + 5, epaule[1] + u[1] * 16 + 1, 11, 0, Math.PI * 2);
-  g.fillStyle = coul;
+  g.moveTo(-13, 1);
+  g.quadraticCurveTo(-12, -13, 1, -13);
+  g.quadraticCurveTo(13, -12, 12, 0);
+  g.lineTo(8, 1);
+  g.closePath();
+  g.fillStyle = tenue.casque;
   g.fill();
-  dessinerJambe(hanche, angle, coul, true); // jambe proche
-  // bras proche
+  g.restore();
+  dessinerJambe(hanche, angle, true); // jambe proche
+  // bras proche : manche courte du maillot, avant-bras nu, gant
   const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, L.avantBras, 1);
-  trait([epaule, coude], 9, coul);
-  trait([coude, main], 8, coul);
-  g.beginPath();
-  g.arc(main[0], main[1], 4.5, 0, Math.PI * 2);
-  g.fillStyle = coul;
-  g.fill();
+  trait([epaule, coude], 8.5, tenue.peau);
+  trait([epaule, entre(epaule, coude, 0.55)], 10, maillot);
+  trait([coude, main], 7.5, tenue.peau);
+  disque(main, 5, tenue.gants);
 }
 
-function dessiner() {
-  g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const ciel = g.createLinearGradient(0, 0, 0, H);
-  ciel.addColorStop(0, '#18243f');
-  ciel.addColorStop(1, '#0d1322');
-  g.fillStyle = ciel;
-  g.fillRect(0, 0, W, H);
-
-  const ech = Math.min(W / 300, H / 245);
-  const ox = W * 0.5, oy = H * 0.68;
-
-  // collines lointaines (parallaxe lente)
-  for (const [vit, haut, coul, amp] of [[0.04, 0.55, '#1a2643', 26], [0.1, 0.62, '#1f2d4d', 18]]) {
-    g.beginPath();
-    g.moveTo(0, H);
-    for (let x = 0; x <= W; x += 8) {
-      const X = x / ech + anim.defil * vit;
-      g.lineTo(x, H * haut - amp * ech * (0.6 * Math.sin(X / 90) + 0.4 * Math.sin(X / 37 + 1)));
+function dessinerScene(largeur, hauteur, avecDecor = true) {
+  // avec décor : écran d'entraînement ; sans décor : petit aperçu de la tenue, cadré serré
+  const ech = avecDecor ? Math.min(largeur / 300, hauteur / 255) : Math.min(largeur / 190, hauteur / 185);
+  const ox = largeur * (avecDecor ? 0.47 : 0.42), oy = hauteur * (avecDecor ? 0.66 : 0.78);
+  if (avecDecor) {
+    const ciel = g.createLinearGradient(0, 0, 0, hauteur);
+    ciel.addColorStop(0, '#18243f');
+    ciel.addColorStop(1, '#0d1322');
+    g.fillStyle = ciel;
+    g.fillRect(0, 0, largeur, hauteur);
+    // collines lointaines (parallaxe lente)
+    for (const [vit, haut, coul, amp] of [[0.04, 0.5, '#1a2643', 26], [0.1, 0.58, '#1f2d4d', 18]]) {
+      g.beginPath();
+      g.moveTo(0, hauteur);
+      for (let x = 0; x <= largeur; x += 8) {
+        const X = x / ech + anim.defil * vit;
+        g.lineTo(x, hauteur * haut - amp * ech * (0.6 * Math.sin(X / 90) + 0.4 * Math.sin(X / 37 + 1)));
+      }
+      g.lineTo(largeur, hauteur);
+      g.closePath();
+      g.fillStyle = coul;
+      g.fill();
     }
-    g.lineTo(W, H);
-    g.closePath();
-    g.fillStyle = coul;
-    g.fill();
   }
 
   g.save();
   g.translate(ox, oy);
   g.scale(ech, ech);
-  g.rotate((-anim.pose.pente * Math.PI) / 180); // la route et le vélo suivent la pente
-
-  // route
-  g.fillStyle = '#262e40';
-  g.fillRect(-3000, 42, 6000, 120);
-  g.fillStyle = '#3a4560';
-  g.fillRect(-3000, 40, 6000, 4);
-  const pas = 50, dec = anim.defil % pas;
-  g.fillStyle = 'rgba(220,226,238,.55)';
-  for (let x = -700 - dec; x < 700; x += pas) g.fillRect(x, 70, 24, 3);
-  // bornes au bord de la route
-  const pasB = 150, decB = anim.defil % pasB;
-  for (let x = -750 - decB; x < 750; x += pasB) {
-    trait([[x, 41], [x, 26]], 3, '#55617c');
-    trait([[x, 27], [x, 31]], 3, '#ff9230');
-  }
-
-  // lignes de vitesse en sprint
-  if (anim.pose.sprint > 0.02) {
-    g.globalAlpha = anim.pose.sprint * 0.55;
-    for (let k = 0; k < 7; k++) {
-      const y = -125 + k * 21;
-      const x = -55 - ((anim.defil * 3 + k * 97) % 230);
-      trait([[x, y], [x - 30 - (k % 3) * 12, y]], 2.5, '#dfe6f5');
-    }
-    g.globalAlpha = 1;
-  }
-
   g.lineCap = 'round';
   g.lineJoin = 'round';
+  if (avecDecor) {
+    g.rotate((-anim.pose.pente * Math.PI) / 180); // la route et le vélo suivent la pente
+    // route
+    g.fillStyle = '#262e40';
+    g.fillRect(-3000, SOL, 6000, 140);
+    g.fillStyle = '#3a4560';
+    g.fillRect(-3000, SOL - 2, 6000, 4);
+    const pas = 50, dec = anim.defil % pas;
+    g.fillStyle = 'rgba(220,226,238,.55)';
+    for (let x = -700 - dec; x < 700; x += pas) g.fillRect(x, SOL + 26, 24, 3);
+    // bornes au bord de la route
+    const pasB = 150, decB = anim.defil % pasB;
+    for (let x = -750 - decB; x < 750; x += pasB) {
+      trait([[x, SOL - 1], [x, SOL - 16]], 3, '#55617c');
+      trait([[x, SOL - 15], [x, SOL - 11]], 3, '#ff9230');
+    }
+    // lignes de vitesse en sprint
+    if (anim.pose.sprint > 0.02) {
+      g.globalAlpha = anim.pose.sprint * 0.55;
+      for (let k = 0; k < 7; k++) {
+        const y = -125 + k * 21;
+        const x = -80 - ((anim.defil * 3 + k * 97) % 230);
+        trait([[x, y], [x - 30 - (k % 3) * 12, y]], 2.5, '#dfe6f5');
+      }
+      g.globalAlpha = 1;
+    }
+  } else {
+    trait([[-90, SOL], [110, SOL]], 3, '#3a4560');
+  }
   dessinerCycliste(anim.angle);
   g.restore();
+}
+
+function dessiner() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  dessinerScene(W, H);
+}
+
+// Petit aperçu statique de la tenue sur l'accueil
+function dessinerApercuTenue() {
+  const c = $('apercu-cycliste');
+  const r = c.getBoundingClientRect();
+  if (!r.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(r.width * dpr);
+  c.height = Math.round(r.height * dpr);
+  const sauve = { g, pose: { ...anim.pose }, angle: anim.angle, cible: anim.cible };
+  g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, r.width, r.height);
+  anim.cible = poseCible(normaliserSegment({ effort: 6, mains: 'cocottes' }));
+  Object.assign(anim.pose, anim.cible);
+  anim.angle = 0.6;
+  dessinerScene(r.width, r.height, false);
+  g = sauve.g;
+  Object.assign(anim, { pose: sauve.pose, angle: sauve.angle, cible: sauve.cible });
 }
 
 /* ============================================================
@@ -783,16 +891,74 @@ function boucle(ts) {
 }
 
 /* ============================================================
-   Accueil : séance, voix, réglages
+   Accueil : choix de la séance
    ============================================================ */
+const choix = {
+  gabarit: localStorage.getItem(CLE.gabarit) || '40-20',
+  duree: Number(localStorage.getItem(CLE.duree)) || 25,
+  graine: 0,
+};
+if (!DUREES.includes(choix.duree)) choix.duree = 25;
+
+function remplirChoixSeance() {
+  const sel = $('choix-gabarit');
+  sel.innerHTML = '';
+  for (const [id, gb] of Object.entries(GABARITS)) sel.add(new Option(gb.nom, id));
+  sel.add(new Option('Mixte 25 min (séance fixe)', 'fixe'));
+  if (localStorage.getItem(CLE.seance)) sel.add(new Option('Ma séance (fichier JSON)', 'fichier'));
+  if (![...sel.options].some((o) => o.value === choix.gabarit)) choix.gabarit = '40-20';
+  sel.value = choix.gabarit;
+  const seg = $('choix-duree');
+  seg.innerHTML = '';
+  for (const m of DUREES) {
+    const b = document.createElement('button');
+    b.textContent = `${m} min`;
+    b.dataset.min = m;
+    b.addEventListener('click', () => {
+      choix.duree = m;
+      choix.graine = 0;
+      localStorage.setItem(CLE.duree, m);
+      majChoixSeance();
+    });
+    seg.appendChild(b);
+  }
+}
+
+async function majChoixSeance() {
+  const ajustable = Boolean(GABARITS[choix.gabarit]);
+  for (const b of $('choix-duree').children) {
+    b.disabled = !ajustable;
+    b.classList.toggle('choisi', ajustable && Number(b.dataset.min) === choix.duree);
+  }
+  $('seance-erreur').classList.add('cache');
+  try {
+    let json;
+    if (ajustable) json = GABARITS[choix.gabarit].fabriquer(choix.duree, choix.graine);
+    else if (choix.gabarit === 'fichier') json = JSON.parse(localStorage.getItem(CLE.seance));
+    else {
+      const r = await fetch(SEANCE_FIXE, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(`${SEANCE_FIXE} introuvable (${r.status})`);
+      json = await r.json();
+    }
+    etat.seance = preparerSeance(json);
+    afficherSeance();
+  } catch (e) {
+    etat.seance = null;
+    $('commencer').disabled = true;
+    $('seance-nom').textContent = 'Séance indisponible';
+    $('seance-info').textContent = '';
+    erreurSeance(location.protocol === 'file:'
+      ? 'La page doit être servie par un serveur web (GitHub Pages, ou « python3 -m http.server »).'
+      : e.message);
+  }
+}
+
 function afficherSeance() {
   const s = etat.seance;
   $('seance-nom').textContent = s.nom;
-  $('seance-info').textContent = `${fmt(s.total)} · ${s.type === 'cardio' ? 'Cardio long' : 'Intervalles'} · `
-    + `${s.segs.length} segments${s.description ? ' — ' + s.description : ''}`;
+  $('seance-info').textContent = `${fmt(s.total)} · ${s.type === 'cardio' ? 'Cardio long' : 'Intervalles'}`
+    + `${s.description ? ' — ' + s.description : ''}`;
   $('commencer').disabled = false;
-  $('seance-erreur').classList.add('cache');
-  $('seance-base').classList.toggle('cache', !localStorage.getItem(CLE.seance));
   // aperçu du profil d'intensité
   const c = $('apercu');
   const r = c.getBoundingClientRect();
@@ -804,7 +970,7 @@ function afficherSeance() {
   x.clearRect(0, 0, r.width, r.height);
   for (const seg of s.segs) {
     const x0 = (seg.debut / s.total) * r.width;
-    const w = Math.max(1, (seg.duree / s.total) * r.width - 1);
+    const w = Math.max(1, (seg.duree / s.total) * r.width - (seg.duree > 15 ? 1 : 0));
     const h = (seg.effort / 10) * r.height;
     x.fillStyle = COULEURS[seg.intensite];
     x.fillRect(x0, r.height - h, w, h);
@@ -816,27 +982,19 @@ function erreurSeance(msg) {
   $('seance-erreur').classList.remove('cache');
 }
 
-async function chargerSeanceInitiale() {
-  const perso = localStorage.getItem(CLE.seance);
-  if (perso) {
-    try { etat.seance = preparerSeance(JSON.parse(perso)); afficherSeance(); return; }
-    catch (e) { localStorage.removeItem(CLE.seance); }
-  }
-  try {
-    const r = await fetch(SEANCE_BASE, { cache: 'no-cache' });
-    if (!r.ok) throw new Error(r.status);
-    etat.seance = preparerSeance(await r.json());
-    afficherSeance();
-  } catch (e) {
-    $('seance-nom').textContent = 'Aucune séance';
-    erreurSeance(`Impossible de lire ${SEANCE_BASE}. La page doit être servie par un serveur web `
-      + '(GitHub Pages, ou « python3 -m http.server »). Tu peux aussi charger un fichier JSON.');
-  }
+function surprendsMoi() {
+  const ids = Object.keys(GABARITS);
+  choix.gabarit = ids[Math.floor(Math.random() * ids.length)];
+  choix.graine = 1 + Math.floor(Math.random() * 1e9);
+  $('choix-gabarit').value = choix.gabarit;
+  localStorage.setItem(CLE.gabarit, choix.gabarit);
+  majChoixSeance();
 }
 
+/* ---------- Voix ---------- */
 function remplirVoix() {
   if (!('speechSynthesis' in window)) {
-    $('avis-voix').textContent = 'La synthèse vocale n\'est pas disponible dans ce navigateur.';
+    $('avis-voix').textContent = "La synthèse vocale n'est pas disponible dans ce navigateur.";
     return;
   }
   const toutes = speechSynthesis.getVoices();
@@ -860,19 +1018,49 @@ function remplirVoix() {
   sel.value = choisie.voiceURI;
   coach.voix = choisie;
   $('avis-voix').textContent = choisie.localService ? ''
-    : 'Cette voix utilise Internet : pour l\'entraînement hors ligne, choisis une voix sans « en ligne ».';
+    : "Cette voix utilise Internet : pour l'entraînement hors ligne, choisis une voix sans « en ligne ».";
+}
+
+/* ---------- Tenue ---------- */
+function remplirTenue() {
+  const st = $('choix-tenue');
+  for (const [id, t] of Object.entries(TENUES)) st.add(new Option(t.nom, id));
+  st.value = TENUES[localStorage.getItem(CLE.tenue)] ? localStorage.getItem(CLE.tenue) : 'noir-blanc';
+  const sp = $('choix-teint');
+  for (const [id, t] of Object.entries(TEINTS)) sp.add(new Option(t.nom, id));
+  sp.value = TEINTS[localStorage.getItem(CLE.teint)] ? localStorage.getItem(CLE.teint) : 'moyen';
+  const appliquer = () => {
+    Object.assign(tenue, TENUES[st.value], { peau: TEINTS[sp.value].peau });
+    localStorage.setItem(CLE.tenue, st.value);
+    localStorage.setItem(CLE.teint, sp.value);
+    dessinerApercuTenue();
+  };
+  st.addEventListener('change', appliquer);
+  sp.addEventListener('change', appliquer);
 }
 
 /* ============================================================
    Événements
    ============================================================ */
 $('commencer').addEventListener('click', demarrer);
+$('surprise').addEventListener('click', surprendsMoi);
+$('choix-gabarit').addEventListener('change', (e) => {
+  choix.gabarit = e.target.value;
+  choix.graine = 0;
+  localStorage.setItem(CLE.gabarit, choix.gabarit);
+  majChoixSeance();
+});
 // Les boutons de pause ignorent les touchers reçus juste après l'apparition du menu.
 const siActif = (f) => () => { if (performance.now() >= etat.boutonsActifsA) f(); };
 $('btn-reprendre').addEventListener('click', siActif(reprendre));
 $('btn-recommencer').addEventListener('click', siActif(recommencerIntervalle));
 $('btn-terminer').addEventListener('click', siActif(terminerDemande));
-$('btn-accueil').addEventListener('click', () => { etat.mode = 'accueil'; montrer('accueil'); if (etat.seance) afficherSeance(); });
+$('btn-accueil').addEventListener('click', () => {
+  etat.mode = 'accueil';
+  montrer('accueil');
+  majChoixSeance();
+  dessinerApercuTenue();
+});
 
 // Un toucher n'importe où pendant la séance met en pause.
 $('entrainement').addEventListener('pointerdown', (e) => {
@@ -922,23 +1110,24 @@ $('fichier-json').addEventListener('change', async (e) => {
   if (!f) return;
   try {
     const json = JSON.parse(await f.text());
-    etat.seance = preparerSeance(json);
+    preparerSeance(json); // valide avant de mémoriser
     localStorage.setItem(CLE.seance, JSON.stringify(json));
-    afficherSeance();
+    choix.gabarit = 'fichier';
+    localStorage.setItem(CLE.gabarit, 'fichier');
+    remplirChoixSeance();
+    majChoixSeance();
   } catch (err) {
     erreurSeance(`Fichier invalide : ${err.message}`);
   }
   e.target.value = '';
-});
-$('seance-base').addEventListener('click', () => {
-  localStorage.removeItem(CLE.seance);
-  etat.seance = null;
-  chargerSeanceInitiale();
 });
 
 if ('speechSynthesis' in window) {
   remplirVoix();
   speechSynthesis.addEventListener?.('voiceschanged', remplirVoix);
 }
-chargerSeanceInitiale();
+remplirChoixSeance();
+majChoixSeance();
+remplirTenue();
+dessinerApercuTenue();
 requestAnimationFrame(boucle);

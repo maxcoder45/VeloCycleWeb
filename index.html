@@ -14,35 +14,59 @@
   <div class="accueil-grille">
     <div class="colonne">
       <h1>Vélo coach</h1>
-      <p class="sous">Version 1 · séance fixe</p>
       <div class="carte">
+        <div class="ligne-choix">
+          <label>Séance
+            <select id="choix-gabarit"></select>
+          </label>
+          <div class="choix-duree">
+            <span class="petit">Durée</span>
+            <div class="segmente" id="choix-duree"></div>
+          </div>
+        </div>
         <h2 id="seance-nom">Chargement…</h2>
         <p id="seance-info" class="petit"></p>
         <canvas id="apercu"></canvas>
         <p id="seance-erreur" class="erreur cache"></p>
+        <div class="ligne-boutons">
+          <button id="surprise" class="secondaire">🎲 Surprends-moi</button>
+          <button id="commencer" class="principal" disabled>Commencer</button>
+        </div>
       </div>
-      <button id="commencer" class="principal" disabled>Commencer</button>
     </div>
     <div class="colonne">
       <div class="carte reglages">
         <label>Voix de la coach
           <select id="choix-voix"></select>
         </label>
-        <label>Mode
-          <select id="mode-voix">
-            <option value="complete">Voix complète</option>
-            <option value="annonces">Annonces seulement</option>
-            <option value="coupee">Voix coupée</option>
-          </select>
-        </label>
-        <button id="tester-voix" class="secondaire">Tester la voix</button>
+        <div class="ligne-choix">
+          <label>Mode
+            <select id="mode-voix">
+              <option value="complete">Voix complète</option>
+              <option value="annonces">Annonces seulement</option>
+              <option value="coupee">Voix coupée</option>
+            </select>
+          </label>
+          <button id="tester-voix" class="secondaire">Tester la voix</button>
+        </div>
         <p id="avis-voix" class="petit"></p>
+      </div>
+      <div class="carte reglages tenue">
+        <canvas id="apercu-cycliste"></canvas>
+        <div class="colonne">
+          <label>Tenue
+            <select id="choix-tenue"></select>
+          </label>
+          <label>Teint
+            <select id="choix-teint"></select>
+          </label>
+          <p class="petit">Le maillot prend la couleur de l'intensité.</p>
+        </div>
       </div>
       <div class="carte reglages">
         <label class="bouton-fichier secondaire">Charger une séance (JSON)
           <input type="file" id="fichier-json" accept=".json,application/json">
         </label>
-        <button id="seance-base" class="lien cache">Revenir à la séance de base</button>
       </div>
     </div>
   </div>
@@ -70,9 +94,13 @@
       <div class="moyen" id="terrain">–</div>
       <div class="etiquette" id="posture">–</div>
     </div>
-    <div class="bloc bloc-effort">
+    <div class="bloc bloc-barre">
       <div class="etiquette">Effort <b id="effort-val">–</b>/10</div>
-      <div class="barre-effort" id="barre-effort"></div>
+      <div class="barre" id="barre-effort"></div>
+    </div>
+    <div class="bloc bloc-barre">
+      <div class="etiquette">Résistance <b id="resistance-val">–</b>/10</div>
+      <div class="barre barre-resistance" id="barre-resistance"></div>
     </div>
   </div>
 
@@ -116,6 +144,7 @@
 
 <div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
 
+<script src="gabarits.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

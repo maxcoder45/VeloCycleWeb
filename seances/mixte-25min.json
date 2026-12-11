@@ -3,29 +3,29 @@
   "type": "hiit",
   "description": "Échauffement, intervalles 40/20, montées, sprints 30/30 et retour au calme.",
   "segments": [
-    { "nom": "Échauffement", "duree": 180, "terrain": "plat", "effort": 3, "cadence": [80, 90], "position": "assis", "mains": "centre", "zone": 1,
+    { "nom": "Échauffement", "resistance": 3, "duree": 180, "terrain": "plat", "effort": 3, "cadence": [80, 90], "position": "assis", "mains": "centre", "zone": 1,
       "message": "On commence doucement. Épaules relâchées, pédale en cercle." },
-    { "nom": "Échauffement progressif", "duree": 120, "terrain": "faux-plat", "effort": 4, "cadence": [85, 95], "position": "assis", "mains": "cotes", "zone": 2,
+    { "nom": "Échauffement progressif", "resistance": 4, "duree": 120, "terrain": "faux-plat", "effort": 4, "cadence": [85, 95], "position": "assis", "mains": "cocottes", "zone": 2,
       "message": "Ajoute un peu de résistance, garde la cadence." },
     { "repeter": 4, "segments": [
-      { "nom": "Effort", "duree": 40, "terrain": "plat", "effort": 8, "cadence": [100, 110], "position": "assis", "mains": "cotes", "zone": 4 },
-      { "nom": "Récupération", "duree": 20, "terrain": "plat", "effort": 2, "cadence": [70, 80], "position": "assis", "mains": "centre", "zone": 2 }
+      { "nom": "Effort", "resistance": 6, "duree": 40, "terrain": "plat", "effort": 8, "cadence": [100, 110], "position": "assis", "mains": "cocottes", "zone": 4 },
+      { "nom": "Récupération", "resistance": 3, "duree": 20, "terrain": "plat", "effort": 2, "cadence": [70, 80], "position": "assis", "mains": "centre", "zone": 2 }
     ]},
-    { "nom": "Récupération active", "duree": 90, "terrain": "plat", "effort": 3, "cadence": [80, 90], "position": "assis", "mains": "centre", "zone": 2,
+    { "nom": "Récupération active", "resistance": 2, "duree": 90, "terrain": "plat", "effort": 3, "cadence": [80, 90], "position": "assis", "mains": "centre", "zone": 2,
       "message": "Prends une gorgée d'eau, la montée s'en vient." },
-    { "nom": "Montée assise", "duree": 120, "terrain": "montee", "effort": 7, "cadence": [65, 75], "position": "assis", "mains": "cotes", "zone": 3,
+    { "nom": "Montée assise", "resistance": 7, "duree": 120, "terrain": "montee", "effort": 7, "cadence": [65, 75], "position": "assis", "mains": "cocottes", "zone": 3,
       "message": "Recule sur la selle, haut du corps immobile." },
-    { "nom": "Montée raide debout", "duree": 60, "terrain": "montee-raide", "effort": 8, "cadence": [60, 70], "position": "debout", "mains": "bout", "zone": 4,
-      "message": "Debout ! Mains au bout du guidon, hanches au-dessus de la selle." },
-    { "nom": "Récupération", "duree": 90, "terrain": "plat", "effort": 2, "cadence": [75, 85], "position": "assis", "mains": "centre", "zone": 2 },
+    { "nom": "Montée raide debout", "resistance": 9, "duree": 60, "terrain": "montee-raide", "effort": 8, "cadence": [60, 70], "position": "debout", "mains": "cocottes", "zone": 4,
+      "message": "Debout ! Mains sur les cocottes, hanches au-dessus de la selle." },
+    { "nom": "Récupération", "resistance": 3, "duree": 90, "terrain": "plat", "effort": 2, "cadence": [75, 85], "position": "assis", "mains": "centre", "zone": 2 },
     { "repeter": 4, "segments": [
-      { "nom": "Sprint", "duree": 30, "terrain": "plat", "effort": 9, "cadence": [110, 120], "position": "assis", "mains": "cotes", "zone": 5 },
-      { "nom": "Récupération", "duree": 30, "terrain": "plat", "effort": 2, "cadence": [70, 80], "position": "assis", "mains": "centre", "zone": 2 }
+      { "nom": "Sprint", "resistance": 5, "duree": 30, "terrain": "plat", "effort": 9, "cadence": [110, 120], "position": "assis", "mains": "bas", "zone": 5 },
+      { "nom": "Récupération", "resistance": 3, "duree": 30, "terrain": "plat", "effort": 2, "cadence": [70, 80], "position": "assis", "mains": "centre", "zone": 2 }
     ]},
-    { "nom": "Faux-plat", "duree": 120, "terrain": "faux-plat", "effort": 5, "cadence": [90, 100], "position": "assis", "mains": "cotes", "zone": 3 },
-    { "nom": "Dernière montée debout", "duree": 45, "terrain": "montee-raide", "effort": 9, "cadence": [60, 70], "position": "debout", "mains": "bout", "zone": 5,
+    { "nom": "Faux-plat", "resistance": 5, "duree": 120, "terrain": "faux-plat", "effort": 5, "cadence": [90, 100], "position": "assis", "mains": "cocottes", "zone": 3 },
+    { "nom": "Dernière montée debout", "resistance": 9, "duree": 45, "terrain": "montee-raide", "effort": 9, "cadence": [60, 70], "position": "debout", "mains": "cocottes", "zone": 5,
       "message": "Dernier effort, donne tout !" },
-    { "nom": "Retour au calme", "duree": 180, "terrain": "plat", "effort": 2, "cadence": [75, 85], "position": "assis", "mains": "centre", "zone": 1,
+    { "nom": "Retour au calme", "resistance": 2, "duree": 180, "terrain": "plat", "effort": 2, "cadence": [75, 85], "position": "assis", "mains": "centre", "zone": 1,
       "message": "Bravo ! On relâche, respire profondément." }
   ]
 }

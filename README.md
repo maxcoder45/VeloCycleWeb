@@ -9,7 +9,8 @@ téléphone en paysage sur le guidon.
 - `index.html` : les trois écrans (accueil, entraînement, fin)
 - `style.css` : mise en page paysage, gros chiffres
 - `app.js` : minuterie, silhouette et route (Canvas), coach vocale, bips, pause, plein écran, écran allumé
-- `seances/mixte-25min.json` : la séance fixe de la V1
+- `gabarits.js` : gabarits 40/20 (ou 30/30) et Tabata, en 20, 25 ou 30 min, et variantes « Surprends-moi »
+- `seances/mixte-25min.json` : la séance fixe « Mixte 25 min »
 
 ## Essayer
 La page doit être servie en HTTP(S) (le fichier JSON est lu par `fetch`) :
@@ -31,7 +32,7 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
   "type": "hiit",                // ou "cardio" (voix plus douce)
   "segments": [
     { "nom": "Échauffement", "duree": 180, "terrain": "plat", "effort": 3,
-      "cadence": [80, 90], "position": "assis", "mains": "centre", "zone": 1,
+      "cadence": [80, 90], "resistance": 3, "position": "assis", "mains": "centre", "zone": 1,
       "message": "Texte dit et affiché par la coach" },
     { "repeter": 4, "segments": [ { ... }, { ... } ] }
   ]
@@ -39,7 +40,12 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
 ```
 - `terrain` : plat, faux-plat, montee, montee-raide, descente (pente de la route)
 - `effort` 1-10 : couleur (≤2 bleu, 3-5 vert, 6-8 orange, 9-10 rouge, posture sprint)
-- `position` : assis ou debout · `mains` : centre, cotes, bout
+- `resistance` 1-10 : résistance relative, la même consigne pour tous les vélos (si absente, déduite du terrain)
+- `position` : assis ou debout · `mains` : centre, cocottes, bas (prises d'un guidon de route)
 - `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
+
+## Accueil
+- Choix du gabarit et de la durée, aperçu du profil d'intensité, « Surprends-moi » (variante au hasard).
+- Tenue du cycliste (le maillot prend la couleur de l'intensité) et teint, mémorisés.
 
 Une autre séance peut être chargée depuis l'accueil (« Charger une séance (JSON) »), elle est mémorisée.
