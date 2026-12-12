@@ -1,6 +1,6 @@
 'use strict';
 /* Module de l'appareil : vélo de route.
-   Terrains, prises de mains, conseils de forme, tenue du cycliste et animation (Canvas 2D).
+   Terrains, conseils de forme, tenue du cycliste et animation (Canvas 2D).
    Un autre appareil (rameur, elliptique, tapis) fournirait un fichier du même modèle. */
 
 const APPAREIL = {
@@ -16,10 +16,6 @@ const APPAREIL = {
     'montee-raide': { nom: 'Montée raide', pente: 10, resistance: 8 },
     'descente':     { nom: 'Descente',     pente: -4, resistance: 2 },
   },
-  // Prises sur un guidon de route ; les anciens noms (V1) restent acceptés.
-  mains: { centre: 'mains au centre', cocottes: 'mains sur les cocottes', bas: 'mains en bas du guidon' },
-  aliasMains: { cotes: 'cocottes', bout: 'cocottes', drops: 'bas', haut: 'centre' },
-  mainsDefaut: 'cocottes',
   conseils: {
     plat: [
       'Épaules relâchées, coudes légèrement fléchis.',
@@ -35,7 +31,7 @@ const APPAREIL = {
       "Ça monte, mais t'es capable. Respire.",
     ],
     debout: [
-      'Mains sur les cocottes, prise légère.',
+      'Garde une prise légère sur le guidon.',
       'Hanches au-dessus de la selle, pas de balancement.',
       'Dos droit, regard devant.',
       'Laisse ton poids descendre dans les pédales.',
@@ -43,7 +39,7 @@ const APPAREIL = {
     sprint: [
       'Assez de résistance pour ne pas rebondir sur la selle.',
       'Regard devant, mains détendues.',
-      'En bas du guidon, dos plat, coudes fléchis.',
+      'Dos plat, coudes fléchis.',
       'Vite les jambes, le haut du corps reste calme.',
     ],
     recup: [
@@ -63,18 +59,14 @@ function contexteConseil(s) {
   return 'plat';
 }
 
-// Courte description de la posture, pour la voix (« debout, en bas du guidon »).
+// Posture pour la voix : seulement « debout » (la prise des mains est au choix du cycliste).
 function postureParlee(s) {
-  const p = [];
-  if (s.position === 'debout') p.push('debout');
-  if (s.mains === 'bas') p.push('en bas du guidon');
-  return p.join(', ');
+  return s.position === 'debout' ? 'debout' : '';
 }
 // Version courte pour l'écran (« debout · R8 · 70–80 »)
 function resumeEcran(s) {
   const p = [];
   if (s.position === 'debout') p.push('debout');
-  if (s.mains === 'bas') p.push('bas du guidon');
   p.push(`R${s.resistance}`);
   p.push(s.cadence[0] === s.cadence[1] ? `${s.cadence[0]}` : `${s.cadence[0]}–${s.cadence[1]}`);
   return p.join(' · ');
@@ -103,7 +95,7 @@ const VELO = {
   roueArr: [-41, -7], roueAv: [60, -7], rayon: 34,
   selle: [-14, -62], tete: [46, -64], douille: [49, -50],
 };
-// Prises sur le guidon de route (vue de côté)
+// Prises sur le guidon de route (vue de côté) : choisies par l'animation, sans valeur de consigne.
 const PRISES = { centre: [52, -70], cocottes: [61, -72], bas: [59, -52] };
 const L = { cuisse: 52, tibia: 54, bras: 31, avantBras: 30, tronc: 50, manivelle: 17 };
 const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
@@ -114,8 +106,10 @@ function poseCible(s) {
   if (debout) { hx = 2; hy = -87; allonge = 0.86; }
   else if (s.intensite === 'sprint') { hx = -20; allonge = 0.82; }
   else if (s.terrain.startsWith('montee')) { hx = -25; hy = -79; }
-  if (s.mains === 'bas' && !debout) allonge = Math.min(allonge, 0.84);
-  const [mx, my] = PRISES[s.mains];
+  // position naturelle des mains : centre en récupération, en bas pour un sprint assis, cocottes sinon
+  const prise = s.intensite === 'recup' ? 'centre' : s.intensite === 'sprint' && !debout ? 'bas' : 'cocottes';
+  if (prise === 'bas') allonge = Math.min(allonge, 0.84);
+  const [mx, my] = PRISES[prise];
   return {
     hx, hy, allonge, mx, my, debout: debout ? 1 : 0,
     pente: APPAREIL.terrains[s.terrain].pente,
@@ -313,7 +307,8 @@ function dessinerCycliste(angle) {
 function dessinerScene(largeur, hauteur, avecDecor = true) {
   // avec décor : écran d'entraînement ; sans décor : petit aperçu de la tenue, cadré serré
   const ech = avecDecor ? Math.min(largeur / 300, hauteur / 255) : Math.min(largeur / 190, hauteur / 185);
-  const ox = largeur * (avecDecor ? 0.47 : 0.42), oy = hauteur * (avecDecor ? 0.66 : 0.78);
+  // vélo centré (il s'étend de -75 à +95 autour du pédalier), quelle que soit la largeur de la scène
+  const ox = avecDecor ? largeur / 2 - 10 * ech : largeur * 0.42, oy = hauteur * (avecDecor ? 0.66 : 0.78);
   if (avecDecor) {
     const ciel = g.createLinearGradient(0, 0, 0, hauteur);
     ciel.addColorStop(0, '#18243f');
@@ -390,7 +385,7 @@ function dessinerApercuTenue() {
   g = c.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, r.width, r.height);
-  anim.cible = poseCible(normaliserSegment({ effort: 6, mains: 'cocottes' }));
+  anim.cible = poseCible(normaliserSegment({ effort: 6 }));
   Object.assign(anim.pose, anim.cible);
   anim.angle = 0.6;
   dessinerScene(r.width, r.height, false);

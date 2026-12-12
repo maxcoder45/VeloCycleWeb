@@ -108,21 +108,20 @@
   </div>
 
   <div class="col-droite">
-    <div class="bloc">
-      <div class="etiquette">Reste</div>
-      <div class="gros" id="temps-total">0:00</div>
-    </div>
     <ol id="liste-segments"></ol>
   </div>
 
   <div class="banniere"><span id="banniere-texte"></span></div>
+  <div id="temps-total" class="temps-total">reste – min</div>
 
   <div id="pause" class="voile cache">
     <p class="titre-voile">Pause</p>
     <div class="boutons-pause">
       <button id="btn-reprendre" class="principal">Reprendre</button>
-      <button id="btn-recommencer" class="secondaire">Recommencer l'intervalle</button>
-      <button id="btn-terminer" class="danger">Terminer</button>
+      <div class="maintenir">
+        <button id="btn-quitter" class="danger"><span class="remplissage"></span><span class="libelle">Quitter</span></button>
+        <span class="petit">Maintenir pour quitter</span>
+      </div>
     </div>
   </div>
   <div id="decompte" class="voile voile-clair cache">

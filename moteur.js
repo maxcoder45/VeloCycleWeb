@@ -2,7 +2,7 @@
 /* Moteur commun — indépendant de l'appareil.
    Outils, bips, coach vocale, phrases communes, lecture des séances (blocs et répétitions),
    écran toujours allumé et plein écran. Le module de l'appareil (velo.js) fournit APPAREIL :
-   terrains, prises, conseils de forme et animation. Ce fichier peut servir à d'autres pages. */
+   terrains, conseils de forme et animation. Ce fichier peut servir à d'autres pages. */
 
 /* ============================================================
    Outils
@@ -41,8 +41,6 @@ function normaliserSegment(s) {
   let cad = Array.isArray(s.cadence) ? s.cadence.map(Number) : [Number(s.cadence)];
   cad = cad.filter((n) => n > 0);
   if (!cad.length) cad = [APPAREIL.cadenceDefaut];
-  let mains = normaliser(s.mains);
-  mains = APPAREIL.aliasMains[mains] || mains;
   const effort = borner(Math.round(Number(s.effort) || 3), 1, 10);
   // Résistance relative 1-10 ; si absente, déduite du terrain.
   let resistance = Number(s.resistance);
@@ -55,7 +53,6 @@ function normaliserSegment(s) {
     resistance: borner(Math.round(resistance), 1, 10),
     cadence: [Math.min(...cad), Math.max(...cad)],
     position: normaliser(s.position) === 'debout' ? 'debout' : 'assis',
-    mains: APPAREIL.mains[mains] ? mains : APPAREIL.mainsDefaut,
     zone: s.zone ?? null,
     message: String(s.message || ''),
     intensite: s.intensite,

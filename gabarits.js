@@ -34,18 +34,18 @@ function echauffement(sec) {
   const prog = Math.min(120, Math.max(60, Math.round((sec * 0.4) / 30) * 30));
   return [
     { nom: 'Échauffement', duree: sec - prog, terrain: 'plat', effort: 3, resistance: 3, cadence: [80, 90],
-      position: 'assis', mains: 'centre', zone: 1, message: 'On commence doucement. Épaules relâchées, pédale en cercle.' },
+      position: 'assis', zone: 1, message: 'On commence doucement. Épaules relâchées, pédale en cercle.' },
     { nom: 'Échauffement progressif', duree: prog, terrain: 'faux-plat', effort: 5, resistance: 4, cadence: [90, 100],
-      position: 'assis', mains: 'cocottes', zone: 2, message: 'Monte un peu la résistance, réveille les jambes.' },
+      position: 'assis', zone: 2, message: 'Monte un peu la résistance, réveille les jambes.' },
   ];
 }
 const retourCalme = (sec) => ({
   nom: 'Retour au calme', duree: sec, terrain: 'plat', effort: 2, resistance: 2, cadence: [75, 85],
-  position: 'assis', mains: 'centre', zone: 1, message: 'Bravo ! On relâche, respire profondément.',
+  position: 'assis', zone: 1, message: 'Bravo ! On relâche, respire profondément.',
 });
 const recupBlocs = (sec) => ({
   nom: 'Récupération active', duree: sec, terrain: 'plat', effort: 3, resistance: 2, cadence: [80, 90],
-  position: 'assis', mains: 'centre', zone: 2, message: 'Prends une gorgée, relâche les épaules.',
+  position: 'assis', zone: 2, message: 'Prends une gorgée, relâche les épaules.',
 });
 
 // Assemble : échauffement + blocs séparés par des récupérations + retour au calme.
@@ -73,9 +73,9 @@ function assembler(minutes, blocs, dureeBloc, reposMin, reposMax) {
 
 /* ---------- 40/20 (ou 30/30) ---------- */
 const STYLES_4020 = {
-  plat:    { libelle: 'plat',    seg: { nom: 'Effort',  terrain: 'plat',   effort: 8, resistance: 6, cadence: [95, 105],  position: 'assis',  mains: 'cocottes', zone: 4 } },
-  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 8, resistance: 8, cadence: [70, 80],   position: 'debout', mains: 'cocottes', zone: 4 } },
-  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 9, resistance: 5, cadence: [105, 115], position: 'assis',  mains: 'bas',      zone: 5 } },
+  plat:    { libelle: 'plat',    seg: { nom: 'Effort',  terrain: 'plat',   effort: 8, resistance: 6, cadence: [95, 105],  position: 'assis', zone: 4 } },
+  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 8, resistance: 8, cadence: [70, 80],   position: 'debout', zone: 4 } },
+  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 9, resistance: 5, cadence: [105, 115], position: 'assis',      zone: 5 } },
 };
 
 function fabriquer4020(minutes, graine) {
@@ -92,7 +92,7 @@ function fabriquer4020(minutes, graine) {
     segments: [
       { ...STYLES_4020[st].seg, duree: effort },
       { nom: 'Récupération', duree: recup, terrain: 'plat', effort: 2, resistance: 3, cadence: [75, 85],
-        position: 'assis', mains: 'cocottes', zone: 2 },
+        position: 'assis', zone: 2 },
     ],
   }));
   const nom = trenteTrente ? '30/30' : '40/20';
@@ -106,9 +106,9 @@ function fabriquer4020(minutes, graine) {
 
 /* ---------- Tabata ---------- */
 const STYLES_TABATA = {
-  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 10, resistance: 5, cadence: [110, 120], position: 'assis',  mains: 'bas',      zone: 5 } },
-  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 9,  resistance: 8, cadence: [75, 85],   position: 'debout', mains: 'cocottes', zone: 5 } },
-  force:   { libelle: 'force',   seg: { nom: 'Force',   terrain: 'montee', effort: 9,  resistance: 7, cadence: [85, 95],   position: 'assis',  mains: 'cocottes', zone: 5 } },
+  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 10, resistance: 5, cadence: [110, 120], position: 'assis',      zone: 5 } },
+  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 9,  resistance: 8, cadence: [75, 85],   position: 'debout', zone: 5 } },
+  force:   { libelle: 'force',   seg: { nom: 'Force',   terrain: 'montee', effort: 9,  resistance: 7, cadence: [85, 95],   position: 'assis', zone: 5 } },
 };
 
 function fabriquerTabata(minutes, graine) {
@@ -122,7 +122,7 @@ function fabriquerTabata(minutes, graine) {
     segments: [
       { ...STYLES_TABATA[st].seg, duree: 20 },
       { nom: 'Repos', duree: 10, terrain: 'plat', effort: 2, resistance: STYLES_TABATA[st].seg.resistance,
-        cadence: [70, 80], position: 'assis', mains: 'cocottes', zone: 4 },
+        cadence: [70, 80], position: 'assis', zone: 4 },
     ],
   }));
   return {

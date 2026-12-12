@@ -1,5 +1,5 @@
 'use strict';
-/* Vélo coach — application (V2.1)
+/* Vélo coach — application (V2.2)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js (commun), velo.js (appareil) et gabarits.js. */
 
@@ -16,6 +16,7 @@ const CLE = {
 };
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
 const APPUI_LONG = 500;  // ms : appui long pour mettre en pause
+const APPUI_QUITTER = 1000; // ms : appui long sur « Quitter »
 
 /* ============================================================
    État de la séance
@@ -28,7 +29,6 @@ const etat = {
   faits: new Set(),    // événements déjà déclenchés pour le segment en cours
   annoncees: new Set(), // segments dont l'arrivée a déjà été annoncée
   miFait: false,
-  relance: false,      // le prochain début de segment suit un « Recommencer l'intervalle »
   decompteReste: 0,
   decompteApres: 'debut',
   decompteAffiche: 0,
@@ -85,9 +85,7 @@ function construireListe() {
   ol.innerHTML = '';
   for (const b of etat.seance.blocs) {
     const li = document.createElement('li');
-    li.innerHTML = '<span class="pt"></span><span class="d"></span><span class="n"></span>';
-    li.querySelector('.pt').style.background = COULEURS[b.tete.intensite];
-    li.querySelector('.d').textContent = fmt(b.fin - b.debut);
+    li.innerHTML = '<span class="pt"></span><span class="n"></span>';
     li.querySelector('.n').textContent = b.nom;
     if (b.repete) {
       const pts = document.createElement('span');
@@ -124,7 +122,7 @@ function majSegmentAffiche(i) {
   texte($('nom-seg'), nomSegEcran(s));
   texte($('cadence'), s.cadence[0] === s.cadence[1] ? `${s.cadence[0]}` : `${s.cadence[0]}–${s.cadence[1]}`);
   texte($('terrain'), APPAREIL.terrains[s.terrain].nom);
-  texte($('posture'), `${s.position === 'debout' ? 'Debout' : 'Assis'} · ${APPAREIL.mains[s.mains]}`);
+  texte($('posture'), s.position === 'debout' ? 'Debout' : 'Assis');
   texte($('effort-val'), String(s.effort));
   texte($('resistance-val'), String(s.resistance));
   [...$('barre-effort').children].forEach((sp, k) => sp.classList.toggle('on', k < s.effort));
@@ -150,7 +148,7 @@ function demarrer() {
   pleinEcran();
   verrouiller();
   history.pushState({ seance: true }, ''); // le geste retour mettra en pause
-  Object.assign(etat, { ecoule: 0, idx: -1, faits: new Set(), annoncees: new Set(), miFait: false, relance: false });
+  Object.assign(etat, { ecoule: 0, idx: -1, faits: new Set(), annoncees: new Set(), miFait: false });
   Object.assign(anim, { rpm: 0, angle: 0, defil: 0 });
   construireListe();
   majSegmentAffiche(0);
@@ -181,7 +179,7 @@ function finDecompte() {
     bipDepart();
     coach.dire(`${tirer('reprise')} ${s.nom}, ${infosParlees(s)}.`, { ton: tonSegment(s), prioritaire: true });
   }
-  // 'debut' et 'recommencer' : debutSegment() s'en charge au prochain calcul.
+  // 'debut' : debutSegment() s'en charge au prochain calcul.
 }
 
 // Pause : silencieuse, écran assombri.
@@ -194,7 +192,7 @@ function pause() {
   etat.boutonsActifsA = performance.now() + 700;
   $('decompte').classList.add('cache');
   $('pause').classList.remove('cache');
-  reinitTerminer();
+  annulerQuitter();
   coach.taire();
 }
 
@@ -216,30 +214,22 @@ function reprendre() {
   }
 }
 
-function recommencerIntervalle() {
-  const s = segActuel();
-  etat.ecoule = s.debut;
-  etat.idx = -1; // forcer un nouveau début de segment
-  etat.relance = true;
-  initAudio();
-  pleinEcran();
-  coach.taire();
-  lancerDecompte('recommencer');
+// Quitter : appui long sur le bouton, qui se remplit ; l'écran de fin s'affiche ensuite.
+let minuterieQuitter = null;
+function annulerQuitter() {
+  clearTimeout(minuterieQuitter);
+  minuterieQuitter = null;
+  $('btn-quitter').classList.remove('maintien');
 }
-
-let minuterieTerminer = null;
-function reinitTerminer() {
-  clearTimeout(minuterieTerminer);
-  const b = $('btn-terminer');
-  b.dataset.confirmer = '';
-  b.textContent = 'Terminer';
-}
-function terminerDemande() {
-  const b = $('btn-terminer');
-  if (b.dataset.confirmer) { reinitTerminer(); finir(false); return; }
-  b.dataset.confirmer = '1';
-  b.textContent = 'Confirmer la fin ?';
-  minuterieTerminer = setTimeout(reinitTerminer, 3000);
+function debutQuitter(e) {
+  e.preventDefault();
+  if (etat.mode !== 'pause' || etat.attenteRelache || performance.now() < etat.boutonsActifsA) return;
+  annulerQuitter();
+  const b = $('btn-quitter');
+  b.style.setProperty('--maintien', `${APPUI_QUITTER}ms`);
+  void b.offsetWidth; // relance la transition
+  b.classList.add('maintien');
+  minuterieQuitter = setTimeout(() => { annulerQuitter(); finir(false); }, APPUI_QUITTER);
 }
 
 function finir(complete) {
@@ -249,11 +239,11 @@ function finir(complete) {
     bip(1320, 0.5);
     coach.dire(tirer('fin'), { ton: 'doux' });
   }
-  const segsFaits = complete ? etat.seance.segs.length : Math.max(0, etat.idx);
-  $('fin-titre').textContent = complete ? 'Séance terminée 🎉' : 'Séance interrompue';
-  $('fin-detail').textContent = `${etat.seance.nom} · ${fmt(etat.ecoule)} sur ${fmt(etat.seance.total)} · `
-    + `${segsFaits} segment${segsFaits > 1 ? 's' : ''} sur ${etat.seance.segs.length}`
-    + (complete ? '' : ' (séance partielle)');
+  const nomSeance = etat.masque && choix.graine !== 0 ? 'Séance surprise' : etat.seance.nom;
+  $('fin-titre').textContent = complete ? 'Séance terminée 🎉' : 'Séance arrêtée';
+  $('fin-detail').textContent = complete
+    ? `${nomSeance} · ${fmt(etat.seance.total)}`
+    : `${nomSeance} · ${fmt(Math.min(etat.ecoule, etat.seance.total))} sur ${fmt(etat.seance.total)}`;
   $('pause').classList.add('cache');
   $('decompte').classList.add('cache');
   liberer();
@@ -280,10 +270,7 @@ function debutSegment(i) {
   if (i > 0 && etat.ecoule - s.debut < 0.5) bipDepart();
 
   let phrase = '';
-  if (etat.relance) {
-    etat.relance = false;
-    phrase = `${s.nom}, ${infosParlees(s)}.`;
-  } else if (i > 0 && nouveauBloc) {
+  if (i > 0 && nouveauBloc) {
     if (i === dernierEffort && !b.repete) phrase = tirer('dernier');
     else if (blocs[prec.bloc].repete) phrase = `${tirer('finBloc')}${s.intensite === 'recup' ? ' ' + tirer('motRecup') : ''}`;
     else phrase = estEffort(s) ? tirer('motGo') : s.intensite === 'recup' ? tirer('motRecup') : tirer('motDoux');
@@ -362,7 +349,8 @@ function majInterface() {
   if (!s) return;
   const dans = borner(etat.ecoule - s.debut, 0, s.duree);
   texte($('temps-seg'), fmt(s.duree - dans));
-  texte($('temps-total'), fmt(etat.seance.total - etat.ecoule));
+  // temps total en minutes, arrondi à la minute supérieure (« reste 18 min » … « reste 1 min »)
+  texte($('temps-total'), `reste ${Math.max(1, Math.ceil((etat.seance.total - etat.ecoule) / 60))} min`);
   $('arc').style.strokeDashoffset = String(276.46 * (dans / s.duree));
 }
 
@@ -599,8 +587,9 @@ $('choix-gabarit').addEventListener('change', (e) => {
 // Les boutons de pause ignorent les touchers reçus juste après l'apparition du menu.
 const siActif = (f) => () => { if (!etat.attenteRelache && performance.now() >= etat.boutonsActifsA) f(); };
 $('btn-reprendre').addEventListener('click', siActif(reprendre));
-$('btn-recommencer').addEventListener('click', siActif(recommencerIntervalle));
-$('btn-terminer').addEventListener('click', siActif(terminerDemande));
+$('btn-quitter').addEventListener('pointerdown', debutQuitter);
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('btn-quitter').addEventListener(type, annulerQuitter);
+$('btn-quitter').addEventListener('contextmenu', (e) => e.preventDefault());
 $('btn-accueil').addEventListener('click', () => {
   etat.mode = 'accueil';
   montrer('accueil');

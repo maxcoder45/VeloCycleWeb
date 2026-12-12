@@ -91,13 +91,18 @@ select { background: #0f1729; border: 1px solid #2c3a5c; border-radius: 10px; pa
 
 .col-droite { display: flex; flex-direction: column; padding: 1.5vh 1vw; min-height: 0; gap: 1vh; }
 #liste-segments { list-style: none; margin: 0; padding: 0; overflow: hidden; flex: 1; min-height: 0; }
-#liste-segments li { display: flex; align-items: center; gap: .6vw; padding: .7vh .6vw; border-radius: 8px;
-  font-size: 3.3vh; color: var(--doux); white-space: nowrap; }
-#liste-segments li .pt { width: 1.4vh; height: 1.4vh; border-radius: 50%; flex: none; }
-#liste-segments li .d { font-variant-numeric: tabular-nums; width: 3.2em; flex: none; }
+#liste-segments li { display: flex; align-items: center; gap: .8vw; padding: 1vh .8vw; border-radius: 10px;
+  font-size: 3.6vh; color: #6f7c98; white-space: nowrap; }
+#liste-segments li .pt { width: 1.5vh; height: 1.5vh; border-radius: 50%; flex: none; background: #4a5878;
+  display: flex; align-items: center; justify-content: center; }
 #liste-segments li .n { overflow: hidden; text-overflow: ellipsis; }
-#liste-segments li.passe { opacity: .35; }
-#liste-segments li.actuel { background: #26324f; color: var(--texte); font-weight: 700; }
+/* bloc passé : même gris, ✓ à la place du point */
+#liste-segments li.passe .pt { background: none; width: auto; height: auto; font-size: .9em; }
+#liste-segments li.passe .pt::before { content: '✓'; }
+/* bloc en cours : fond teinté de la couleur d'intensité */
+#liste-segments li.actuel { background: #26324f; background: color-mix(in srgb, var(--int) 32%, #121a2d); color: #fff; font-weight: 700;
+  box-shadow: inset 0.5vw 0 0 var(--int); }
+#liste-segments li.actuel .pt { background: var(--int); }
 
 .banniere { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; padding: 0 2vw;
   background: linear-gradient(90deg, transparent, rgba(38, 50, 79, .85), transparent); }
@@ -109,8 +114,15 @@ select { background: #0f1729; border: 1px solid #2c3a5c; border-radius: 10px; pa
 .voile-clair { background: rgba(5, 8, 16, .45); }
 .voile.verrouille button { pointer-events: none; }
 .titre-voile { font-size: 12vh; font-weight: 800; margin: 0; }
-.boutons-pause { display: flex; gap: 2vw; }
-.boutons-pause button { font-size: 5vh; padding: 2.5vh 3vw; min-width: 22vw; }
+.boutons-pause { display: flex; gap: 4vw; align-items: flex-start; }
+.boutons-pause button { font-size: 5vh; padding: 2.5vh 3vw; min-width: 24vw; }
+.maintenir { display: flex; flex-direction: column; align-items: center; gap: 1vh; }
+.maintenir .petit { font-size: 3vh; }
+/* Quitter : appui long, le bouton se remplit */
+#btn-quitter { position: relative; overflow: hidden; background: #5a2328; touch-action: none; }
+#btn-quitter .libelle { position: relative; }
+#btn-quitter .remplissage { position: absolute; inset: 0; background: #d6404a; transform: scaleX(0); transform-origin: left; }
+#btn-quitter.maintien .remplissage { transform: scaleX(1); transition: transform var(--maintien, 1s) linear; }
 #decompte-chiffre { font-size: 40vh; font-weight: 900; color: #fff; text-shadow: 0 0 40px rgba(0, 0, 0, .6); }
 
 /* ---------- Fin ---------- */
@@ -129,15 +141,21 @@ select { background: #0f1729; border: 1px solid #2c3a5c; border-radius: 10px; pa
 
 /* liste par blocs : points de répétition */
 #liste-segments li.a-reps { flex-wrap: wrap; row-gap: .3vh; }
-#liste-segments .reps { display: flex; gap: .35vw; flex-basis: 100%; padding-left: calc(1.4vh + 3.2em + 1.2vw); }
+#liste-segments .reps { display: flex; gap: .4vw; flex-basis: 100%; padding-left: calc(1.5vh + .8vw); }
 #liste-segments .reps i { width: 1.3vh; height: 1.3vh; border-radius: 50%; border: 1px solid #4a5878; }
-#liste-segments .reps i.fait { background: var(--doux); border-color: var(--doux); }
-#liste-segments .reps i.encours { background: var(--int); border-color: var(--int); }
+#liste-segments .reps i.fait { background: #4a5878; }
+#liste-segments li.actuel .reps i { border-color: rgba(255, 255, 255, .55); }
+#liste-segments li.actuel .reps i.fait { background: rgba(255, 255, 255, .55); }
+#liste-segments li.actuel .reps i.encours { background: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--int); }
 
-/* programme masqué : seulement le temps total à droite */
-body.masque #liste-segments { display: none; }
-body.masque .col-droite { justify-content: center; }
-body.masque #temps-total { font-size: 16vh; }
+/* temps total : petit, en bas à droite */
+.temps-total { position: absolute; right: 1.5vw; bottom: 0; height: 11vh; display: flex; align-items: center;
+  font-size: 3.2vh; color: var(--doux); font-variant-numeric: tabular-nums; pointer-events: none; }
+.banniere { padding-right: 14vw; padding-left: 14vw; }
+
+/* programme masqué : pas de colonne de droite, la scène prend la place */
+body.masque #entrainement { grid-template-columns: minmax(0, 23fr) minmax(0, 77fr); }
+body.masque .col-droite { display: none; }
 
 /* cercle d'appui long */
 #appui { position: fixed; width: 84px; height: 84px; margin: -42px 0 0 -42px; pointer-events: none; z-index: 20; opacity: 0; }
