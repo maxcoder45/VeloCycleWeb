@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-85 -85 190 120" width="760" height="480">
+  <defs>
+    <style type="text/css">
+      /* Classes recolorables distinctes par élément (pas de dégradé) */
+      .velo-cadre { fill: none; stroke: #9aa5b8; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+      .velo-cadre-accent { fill: none; stroke: #cbd5e1; stroke-width: 1.2; stroke-linecap: round; }
+      .velo-tiges { fill: none; stroke: #8d99ae; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+      .velo-manivelle { fill: none; stroke: #aeb8c9; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+      .velo-cocottes { fill: #3b465c; }
+      .velo-moyeux { fill: #3b465c; }
+      .velo-selle { fill: #4a566e; }
+      .velo-roues { fill: none; stroke: #525c70; stroke-width: 2.4; }
+      .velo-jante { fill: none; stroke: #8d99ae; stroke-width: 1.1; }
+      .velo-rayons { fill: none; stroke: #2c3548; stroke-width: 0.7; }
+      .velo-guidoline { fill: none; stroke: #e2e8f0; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+      .velo-metal { fill: #cbd5e1; }
+
+      /* Ombres et reflets neutres semi-transparents */
+      .ombre { fill: #000000; fill-opacity: 0.24; }
+      .reflet { fill: #ffffff; fill-opacity: 0.18; }
+
+      /* Calque des pivots (à lire puis masquer par le code) */
+      .pivot-marker { fill: #ff00ff; stroke: #ffffff; stroke-width: 0.6; }
+    </style>
+  </defs>
+
+  
+  <rect id="fond-preview" x="-85" y="-85" width="190" height="120" fill="#0f1420" />
+
+  
+  
+  
+  <g id="roue-arriere">
+    <circle class="velo-roues" cx="-41" cy="-7" r="34" />
+    <circle class="velo-jante" cx="-41" cy="-7" r="31.5" />
+    <circle class="velo-rayons" cx="-41" cy="-7" r="24" />
+    <line class="velo-rayons" x1="-41" y1="-38.5" x2="-41" y2="24.5" />
+    <line class="velo-rayons" x1="-72.5" y1="-7" x2="-9.5" y2="-7" />
+    <line class="velo-rayons" x1="-63.3" y1="-29.3" x2="-18.7" y2="15.3" />
+    <line class="velo-rayons" x1="-63.3" y1="15.3" x2="-18.7" y2="-29.3" />
+    <circle class="velo-moyeux" cx="-41" cy="-7" r="4.5" />
+    <circle class="velo-metal" cx="-41" cy="-7" r="2.2" />
+    <g class="pivots">
+      <circle id="pivot-roue-arriere" class="pivot-marker" cx="-41" cy="-7" r="1.4" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="roue-avant">
+    <circle class="velo-roues" cx="60" cy="-7" r="34" />
+    <circle class="velo-jante" cx="60" cy="-7" r="31.5" />
+    <circle class="velo-rayons" cx="60" cy="-7" r="24" />
+    <line class="velo-rayons" x1="60" y1="-38.5" x2="60" y2="24.5" />
+    <line class="velo-rayons" x1="28.5" y1="-7" x2="91.5" y2="-7" />
+    <line class="velo-rayons" x1="37.7" y1="-29.3" x2="82.3" y2="15.3" />
+    <line class="velo-rayons" x1="37.7" y1="15.3" x2="82.3" y2="-29.3" />
+    <circle class="velo-metal" cx="60" cy="-7" r="2.2" />
+    <g class="pivots">
+      <circle id="pivot-roue-avant" class="pivot-marker" cx="60" cy="-7" r="1.4" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="cadre-velo">
+    <line class="velo-cadre" x1="-41" y1="-7" x2="-14" y2="-62" />
+    <line class="velo-cadre" x1="-41" y1="-7" x2="0" y2="0" />
+    <line class="velo-cadre" x1="0" y1="0" x2="-14" y2="-62" />
+    <line class="velo-cadre" x1="0" y1="0" x2="46" y2="-64" />
+    <line class="velo-cadre" x1="-14" y1="-62" x2="44.5" y2="-57" />
+    <line class="velo-cadre" x1="44.5" y1="-57" x2="46" y2="-64" />
+    <line class="velo-cadre" x1="46" y1="-64" x2="60" y2="-7" />
+    <line class="velo-cadre-accent" x1="-12" y1="-63.2" x2="42.5" y2="-58.2" />
+    <g class="pivots">
+      <circle id="pivot-pedalier" class="pivot-marker" cx="0" cy="0" r="1.5" />
+      <circle id="pivot-selle" class="pivot-marker" cx="-14" cy="-62" r="1.4" />
+      <circle id="pivot-potence" class="pivot-marker" cx="46" cy="-64" r="1.4" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="selle-velo" transform="translate(-14, -62)">
+    <line class="velo-tiges" x1="0" y1="0" x2="-2" y2="-5.5" />
+    <path class="velo-selle" d="M -9.5,-7.2 C -4,-8.2 4,-7.8 7.5,-6.2 C 8.5,-5.7 8,-4.7 6.5,-4.7 L -8.5,-4.7 C -10,-4.7 -10.5,-6.8 -9.5,-7.2 Z" />
+    <path class="reflet" d="M -8.5,-6.8 C -3.5,-7.4 3,-7.1 6.5,-6 C 2,-6.3 -4,-6.3 -8.5,-6.8 Z" />
+    <path class="ombre" d="M -9.5,-5.8 C -3,-5.4 3,-5.4 7.5,-5.8 C 7,-5 6.5,-4.7 5.5,-4.7 L -8.5,-4.7 C -9.3,-4.7 -9.7,-5.2 -9.5,-5.8 Z" />
+    <g class="pivots">
+      <circle id="pivot-selle-base" class="pivot-marker" cx="0" cy="0" r="1.3" />
+      <circle id="pivot-selle-assise" class="pivot-marker" cx="-2" cy="-6.2" r="1.2" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="guidon-velo" transform="translate(46, -64)">
+    <line class="velo-tiges" x1="0" y1="0" x2="3.5" y2="-7.5" />
+    <path class="velo-guidoline" d="M 3.5,-7.5 L 10.5,-7.5 C 14.5,-7.5 16.5,-3.5 15.5,1.5 C 14.7,5.2 11.8,7.2 7.5,7.2" />
+    <path class="velo-cocottes" d="M 9.5,-10.5 L 13.5,-10.2 C 14.5,-10 14.8,-8.8 14.2,-7.5 L 9.5,-7.5 Z" />
+    <g class="pivots">
+      <circle id="pivot-guidon-potence" class="pivot-marker" cx="0" cy="0" r="1.3" />
+      <circle id="pivot-cocottes" class="pivot-marker" cx="12" cy="-9" r="1.2" />
+      <circle id="pivot-cintre-bas" class="pivot-marker" cx="11.5" cy="6.2" r="1.2" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="manivelle-velo" transform="translate(0, 0) rotate(28)">
+    <circle class="velo-metal" cx="0" cy="0" r="7.5" />
+    <circle class="velo-moyeux" cx="0" cy="0" r="4.8" />
+    <line class="velo-manivelle" x1="0" y1="0" x2="17" y2="0" />
+    <g class="pivots">
+      <circle id="pivot-manivelle-axe" class="pivot-marker" cx="0" cy="0" r="1.4" />
+      <circle id="pivot-manivelle-pedale" class="pivot-marker" cx="17" cy="0" r="1.4" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="pedale-velo" transform="translate(15, 8)">
+    <rect class="velo-metal" x="-2.5" y="-1.3" width="5" height="2.6" rx="1" />
+    <g class="pivots">
+      <circle id="pivot-pedale" class="pivot-marker" cx="0" cy="0" r="1.2" />
+    </g>
+  </g>
+</svg>
