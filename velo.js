@@ -79,6 +79,18 @@ const TENUES = {
   'noir-rouge':  { nom: 'Noir et rouge',  cuissard: '#15171c', casque: '#d6303b', gants: '#d6303b', souliers: '#15171c' },
   'noir-jaune':  { nom: 'Noir et jaune',  cuissard: '#15171c', casque: '#ffd23f', gants: '#15171c', souliers: '#ffd23f' },
   'blanc':       { nom: 'Tout blanc',     cuissard: '#e8ebf1', casque: '#ffffff', gants: '#e8ebf1', souliers: '#ffffff' },
+  'rose-noir':       { nom: 'Rose et noir',       cuissard: '#15171c', casque: '#ff5fa2', gants: '#15171c', souliers: '#ff5fa2' },
+  'violet-blanc':    { nom: 'Violet et blanc',    cuissard: '#3b2466', casque: '#f1f3f7', gants: '#8e5bd6', souliers: '#f1f3f7' },
+  'turquoise-blanc': { nom: 'Turquoise et blanc', cuissard: '#0f5f68', casque: '#2ad4c8', gants: '#f1f3f7', souliers: '#f1f3f7' },
+  'corail-marine':   { nom: 'Corail et marine',   cuissard: '#1d2b4f', casque: '#ff7a5c', gants: '#ff7a5c', souliers: '#1d2b4f' },
+};
+const SILHOUETTES = { homme: 'Homme', femme: 'Femme' };
+const CHEVEUX = {
+  brun: { nom: 'Brun', couleur: '#5b3a24' },
+  noir: { nom: 'Noir', couleur: '#1e1a18' },
+  blond: { nom: 'Blond', couleur: '#d9b56a' },
+  roux: { nom: 'Roux', couleur: '#b5532a' },
+  gris: { nom: 'Gris', couleur: '#a7a9ad' },
 };
 const TEINTS = {
   clair: { nom: 'Clair', peau: '#f1c7a5' },
@@ -142,7 +154,8 @@ function majAnim(dt, enCours) {
   p.couleur = p.couleur.map((v, j) => v + (c.couleur[j] - v) * k);
 }
 
-const tenue = { ...TENUES['noir-blanc'], peau: TEINTS.moyen.peau }; // réglée depuis l'accueil
+// réglée depuis l'accueil ; silhouette : homme (maillot à manches courtes) ou femme (camisole, queue de cheval)
+const tenue = { ...TENUES['noir-blanc'], peau: TEINTS.moyen.peau, silhouette: 'homme', cheveux: CHEVEUX.brun.couleur };
 
 const scene = $('scene');
 let g = scene.getContext('2d'); // contexte courant (échangé pour l'aperçu de la tenue)
@@ -276,32 +289,107 @@ function dessinerCycliste(angle) {
   const ux = (epaule[0] - hanche[0]) / L.tronc, uy = (epaule[1] - hanche[1]) / L.tronc;
   const centreTete = [epaule[0] + ux * 12 + 6, epaule[1] + uy * 12 - 4];
 
+  const femme = tenue.silhouette === 'femme';
+  const nx = -uy, ny = ux; // perpendiculaire au tronc, côté poitrine
+  const rotTete = Math.atan2(uy, ux) + Math.PI / 2 - 0.35;
+
   dessinerJambe(hanche, angle + Math.PI, false); // jambe éloignée
   dessinerVelo();
-  // tronc : maillot, avec le cuissard à la taille
-  trait([hanche, epaule], 18, maillot);
+  // tronc : maillot ou camisole, avec le cuissard à la taille
+  trait([hanche, epaule], femme ? 16.5 : 18, maillot);
+  if (femme) {
+    // poitrine : léger galbe sur le devant du tronc
+    const c = entre(hanche, epaule, 0.64);
+    g.beginPath();
+    g.ellipse(c[0] + nx * 6, c[1] + ny * 6, 5, 4, Math.atan2(uy, ux), 0, Math.PI * 2);
+    g.fillStyle = maillot;
+    g.fill();
+  }
   disque(hanche, 9, tenue.cuissard);
-  // tête sans visage et casque
+  if (femme) dessinerQueueDeCheval(centreTete, rotTete);
+  // tête sans visage et casque aérodynamique
   disque(centreTete, 10, tenue.peau);
+  dessinerCasque(centreTete, rotTete);
+  dessinerJambe(hanche, angle, true); // jambe proche
+  const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, L.avantBras, 1);
+  if (femme) {
+    // camisole : bras nu jusqu'à l'épaule
+    trait([epaule, coude], 7.5, tenue.peau);
+    trait([coude, main], 6.8, tenue.peau);
+  } else {
+    // maillot : manche courte, avant-bras nu
+    trait([epaule, coude], 8.5, tenue.peau);
+    trait([epaule, entre(epaule, coude, 0.55)], 10, maillot);
+    trait([coude, main], 7.5, tenue.peau);
+  }
+  disque(main, 5, tenue.gants);
+}
+
+// Casque aérodynamique : coque en goutte d'eau, pointe vers l'arrière, aérations, visière et sangle.
+function dessinerCasque(centre, rot) {
   g.save();
-  g.translate(centreTete[0], centreTete[1]);
-  g.rotate(Math.atan2(uy, ux) + Math.PI / 2 - 0.35);
+  g.translate(centre[0], centre[1]);
+  g.rotate(rot);
+  g.rotate(-0.25); // coque à plat dans l'axe du regard
   g.beginPath();
-  g.moveTo(-13, 1);
-  g.quadraticCurveTo(-12, -13, 1, -13);
-  g.quadraticCurveTo(13, -12, 12, 0);
-  g.lineTo(8, 1);
+  g.moveTo(12, 1);
+  g.bezierCurveTo(12.5, -8, 6, -12.5, -2, -12.5);  // avant et dessus
+  g.bezierCurveTo(-11, -12.5, -18, -7, -25, 2.5); // dos qui s'étire vers la pointe
+  g.quadraticCurveTo(-17, 4, -11, 4);             // dessous de la pointe
+  g.lineTo(-10, 1.5);
+  g.lineTo(9, 1.5);
   g.closePath();
   g.fillStyle = tenue.casque;
   g.fill();
+  // reflet sur la coque
+  g.beginPath();
+  g.moveTo(8, -8);
+  g.quadraticCurveTo(0, -12, -10, -10);
+  g.lineWidth = 1.6;
+  g.strokeStyle = 'rgba(255,255,255,.35)';
+  g.stroke();
+  // fentes d'aération
+  g.fillStyle = 'rgba(10,14,24,.55)';
+  for (const [x, y, l] of [[3, -10.3, 5], [-4, -10.6, 5], [-11, -8.4, 4.5]]) {
+    g.beginPath();
+    g.ellipse(x, y, l / 2, 1.1, -0.08 + x * -0.012, 0, Math.PI * 2);
+    g.fill();
+  }
+  // visière courte
+  g.beginPath();
+  g.moveTo(9, -1.5);
+  g.quadraticCurveTo(14.5, -2.5, 15.5, 1.5);
+  g.lineWidth = 2.2;
+  g.strokeStyle = '#1b1f2a';
+  g.stroke();
   g.restore();
-  dessinerJambe(hanche, angle, true); // jambe proche
-  // bras proche : manche courte du maillot, avant-bras nu, gant
-  const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, L.avantBras, 1);
-  trait([epaule, coude], 8.5, tenue.peau);
-  trait([epaule, entre(epaule, coude, 0.55)], 10, maillot);
-  trait([coude, main], 7.5, tenue.peau);
-  disque(main, 5, tenue.gants);
+}
+
+// Queue de cheval : sort sous l'arrière du casque et se balance avec le pédalage.
+function dessinerQueueDeCheval(centre, rot) {
+  const p = anim.pose;
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  const monde = (x, y) => [centre[0] + x * cr - y * sr, centre[1] + x * sr + y * cr];
+  const base = monde(-12, 4);
+  // balancement : suit le coup de pédale, plus ample debout et quand la cadence monte
+  const ampl = 0.12 + 0.18 * p.debout + 0.1 * borner((anim.rpm - 60) / 60, 0, 1);
+  const bal = Math.sin(anim.angle * 2) * ampl + Math.sin(anim.t * 1.7) * 0.04;
+  const dir = Math.PI * 0.9 + bal; // vers l'arrière et un peu vers le bas
+  const lg = 19;
+  const milieu = [base[0] + Math.cos(dir - 0.25) * lg * 0.5, base[1] + Math.sin(dir - 0.25) * lg * 0.5];
+  const bout = [base[0] + Math.cos(dir) * lg, base[1] + Math.sin(dir) * lg + 3];
+  for (const [l, f] of [[7, 0], [5.5, 0.35], [3.5, 0.65], [1.8, 0.85]]) {
+    g.beginPath();
+    g.moveTo(...entre(base, milieu, f));
+    g.quadraticCurveTo(...milieu, ...entre(milieu, bout, f));
+    g.lineTo(...bout);
+    g.lineWidth = l;
+    g.strokeStyle = tenue.cheveux;
+    g.stroke();
+  }
+  // nuque et élastique
+  disque(monde(-8, 4), 4.5, tenue.cheveux);
+  disque(base, 2.6, ombre(tenue.casque, 0.7));
 }
 
 function dessinerScene(largeur, hauteur, avecDecor = true) {

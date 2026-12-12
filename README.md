@@ -55,7 +55,7 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
 ## Accueil
 - Choix du gabarit et de la durée, aperçu du profil d'intensité, « Surprends-moi » (variante au hasard).
 - **Sans voix (bips seulement)** et **Programme masqué** (pas de liste des étapes : la scène prend la place, seuls le temps de l'étape et le temps total restent).
-- Tenue du cycliste (le maillot prend la couleur de l'intensité) et teint, mémorisés.
+- Silhouette homme (maillot) ou femme (camisole, queue de cheval, couleur des cheveux), tenue (9 palettes) et teint, mémorisés ; le haut prend la couleur de l'intensité. Casque aérodynamique.
 - Conçue pour Chrome sur Android : un avertissement s'affiche une fois sur les autres appareils.
 
 Une autre séance peut être chargée depuis l'accueil (« Charger une séance (JSON) »), elle est mémorisée.

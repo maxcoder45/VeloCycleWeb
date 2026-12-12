@@ -1,5 +1,5 @@
 'use strict';
-/* Vélo coach — application (V2.2)
+/* Vélo coach — application (V2.2.1)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js (commun), velo.js (appareil) et gabarits.js. */
 
@@ -13,6 +13,7 @@ const SEANCE_FIXE = 'seances/mixte-25min.json';
 const CLE = {
   voix: 'velo.voix', sansVoix: 'velo.sansVoix', masque: 'velo.masque', averti: 'velo.avertiVu',
   seance: 'velo.seanceJSON', gabarit: 'velo.gabarit', duree: 'velo.duree', tenue: 'velo.tenue', teint: 'velo.teint',
+  silhouette: 'velo.silhouette', cheveux: 'velo.cheveux',
 };
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
 const APPUI_LONG = 500;  // ms : appui long pour mettre en pause
@@ -523,14 +524,24 @@ function remplirTenue() {
   const sp = $('choix-teint');
   for (const [id, t] of Object.entries(TEINTS)) sp.add(new Option(t.nom, id));
   sp.value = TEINTS[localStorage.getItem(CLE.teint)] ? localStorage.getItem(CLE.teint) : 'moyen';
+  const ss = $('choix-silhouette');
+  for (const [id, nom] of Object.entries(SILHOUETTES)) ss.add(new Option(nom, id));
+  ss.value = SILHOUETTES[localStorage.getItem(CLE.silhouette)] ? localStorage.getItem(CLE.silhouette) : 'homme';
+  const sc = $('choix-cheveux');
+  for (const [id, c] of Object.entries(CHEVEUX)) sc.add(new Option(c.nom, id));
+  sc.value = CHEVEUX[localStorage.getItem(CLE.cheveux)] ? localStorage.getItem(CLE.cheveux) : 'brun';
   const appliquer = () => {
-    Object.assign(tenue, TENUES[st.value], { peau: TEINTS[sp.value].peau });
+    Object.assign(tenue, TENUES[st.value], {
+      peau: TEINTS[sp.value].peau, silhouette: ss.value, cheveux: CHEVEUX[sc.value].couleur,
+    });
+    $('ligne-cheveux').classList.toggle('cache', ss.value !== 'femme');
     localStorage.setItem(CLE.tenue, st.value);
     localStorage.setItem(CLE.teint, sp.value);
+    localStorage.setItem(CLE.silhouette, ss.value);
+    localStorage.setItem(CLE.cheveux, sc.value);
     dessinerApercuTenue();
   };
-  st.addEventListener('change', appliquer);
-  sp.addEventListener('change', appliquer);
+  for (const sel of [st, sp, ss, sc]) sel.addEventListener('change', appliquer);
   appliquer();
 }
 

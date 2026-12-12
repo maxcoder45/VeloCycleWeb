@@ -171,3 +171,8 @@ body.masque .col-droite { display: none; }
   align-items: center; justify-content: center; padding: 16px; }
 .voile-page .carte { max-width: 460px; display: flex; flex-direction: column; gap: 12px; }
 .voile-page p { margin: 0; color: var(--doux); line-height: 1.4; }
+
+/* ---------- V2.2.1 ---------- */
+.paire { display: flex; gap: 10px; }
+.paire label { flex: 1; min-width: 0; }
+.paire select { width: 100%; }
