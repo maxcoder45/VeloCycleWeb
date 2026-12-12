@@ -6,10 +6,12 @@ Page web (HTML + JavaScript, sans framework) qui guide une séance de vélo stat
 téléphone en paysage sur le guidon.
 
 ## Fichiers
-- `index.html` : les trois écrans (accueil, entraînement, fin)
+- `index.html` : les écrans (accueil, entraînement, fin)
 - `style.css` : mise en page paysage, gros chiffres
-- `app.js` : minuterie, silhouette et route (Canvas), coach vocale, bips, pause, plein écran, écran allumé
+- `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
+- `velo.js` : module de l'appareil « vélo » (terrains, prises, conseils de forme, tenue, animation)
 - `gabarits.js` : gabarits 40/20 (ou 30/30) et Tabata, en 20, 25 ou 30 min, et variantes « Surprends-moi »
+- `app.js` : déroulement de la séance, pause, accueil et réglages
 - `seances/mixte-25min.json` : la séance fixe « Mixte 25 min »
 
 ## Essayer
@@ -22,8 +24,12 @@ Sur le téléphone, il faut HTTPS (écran toujours allumé, plus tard Bluetooth)
 Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
 
 ## Pendant la séance
-- Toucher l'écran (ou geste retour, ou quitter l'appli) : pause.
-- Pause : Reprendre (décompte 3-2-1), Recommencer l'intervalle, Terminer (toucher deux fois).
+- **Appui long** (une demi-seconde) sur l'écran : pause. Aussi : geste retour, appel, verrouillage.
+- Pause silencieuse. **Reprendre** : immédiat après moins de 30 s de pause ; sinon décompte 3-2-1 en bips et rappel de l'étape.
+- **Recommencer l'intervalle**, **Terminer** (toucher deux fois).
+- La coach annonce l'étape suivante **avant** le changement (bandeau « Ensuite : … ») ; au changement, un mot ou un bip.
+  Dans un bloc répété, elle ne parle qu'au début, à la dernière répétition et à la fin ; les bips, toujours.
+- Colonne de droite regroupée par blocs, avec des points pour les répétitions.
 
 ## Format d'une séance
 ```json
@@ -46,6 +52,8 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
 
 ## Accueil
 - Choix du gabarit et de la durée, aperçu du profil d'intensité, « Surprends-moi » (variante au hasard).
+- **Sans voix (bips seulement)** et **Programme masqué** (seuls le temps total et celui de l'intervalle restent affichés).
 - Tenue du cycliste (le maillot prend la couleur de l'intensité) et teint, mémorisés.
+- Conçue pour Chrome sur Android : un avertissement s'affiche une fois sur les autres appareils.
 
 Une autre séance peut être chargée depuis l'accueil (« Charger une séance (JSON) »), elle est mémorisée.
