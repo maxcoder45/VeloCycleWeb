@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d1322">
 <title>Vélo coach</title>
-<link rel="stylesheet" href="style.css?v=2.4">
+<link rel="stylesheet" href="style.css?v=2.5">
 </head>
 <body>
 
@@ -83,6 +83,13 @@
         <button id="tester-voix" class="secondaire">Tester la voix</button>
         <p id="avis-voix" class="petit"></p>
       </div>
+      <div class="carte reglages" id="carte-cardio">
+        <div class="ligne-cardio">
+          <button id="btn-cardio" class="secondaire">♥ Connecter ma ceinture</button>
+          <span id="etat-cardio" class="petit"></span>
+        </div>
+        <p id="avis-cardio" class="petit">Facultatif : ceinture cardio Bluetooth. Le pouls est seulement affiché.</p>
+      </div>
       <div class="carte reglages tenue">
         <canvas id="apercu-cycliste"></canvas>
         <div class="colonne">
@@ -146,9 +153,8 @@
 
   <div class="centre">
     <canvas id="scene"></canvas>
-    <div id="pouls" class="coin">
-      <span class="coeur">♥</span> <span id="bpm">--</span>
-      <span class="etiquette" id="zone-cible"></span>
+    <div id="pouls" class="coin cache">
+      <span class="coeur" id="coeur">♥</span> <span id="bpm">--</span>
     </div>
   </div>
 
@@ -180,6 +186,10 @@
   <div class="carte fin-carte">
     <h1 id="fin-titre">Séance terminée</h1>
     <p id="fin-detail"></p>
+    <div id="fin-pouls" class="cache">
+      <p class="fin-stats"><span class="coeur">♥</span> Moyen <b id="pouls-moyen">–</b> · Max <b id="pouls-max">–</b></p>
+      <svg id="graphique-pouls" viewBox="0 0 600 200" role="img" aria-label="Pouls moyen de chaque étape"></svg>
+    </div>
     <button id="btn-accueil" class="principal">Retour à l'accueil</button>
   </div>
 </section>
@@ -190,17 +200,18 @@
   <div class="carte">
     <h2>Conçue pour Chrome sur Android</h2>
     <p>Sur cet appareil ou ce navigateur, certaines fonctions peuvent manquer : plein écran,
-      mode paysage automatique, écran toujours allumé, et plus tard la ceinture cardio.</p>
+      mode paysage automatique, écran toujours allumé et ceinture cardio.</p>
     <button id="btn-compris" class="principal">Compris</button>
   </div>
 </div>
 
 <div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
 
-<script src="moteur.js?v=2.4"></script>
-<script src="pieces.js?v=2.4"></script>
-<script src="velo.js?v=2.4"></script>
-<script src="gabarits.js?v=2.4"></script>
-<script src="app.js?v=2.4"></script>
+<script src="moteur.js?v=2.5"></script>
+<script src="pieces.js?v=2.5"></script>
+<script src="velo.js?v=2.5"></script>
+<script src="gabarits.js?v=2.5"></script>
+<script src="cardio.js?v=2.5"></script>
+<script src="app.js?v=2.5"></script>
 </body>
 </html>

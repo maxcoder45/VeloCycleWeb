@@ -12,6 +12,7 @@ téléphone en paysage sur le guidon.
 - `velo.js` : module de l'appareil « vélo » (terrains, conseils de forme, tenue, animation)
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
 - `pieces.js` : ces illustrations converties pour l'animation ; généré par `python3 outils/svg_vers_js.py`, à relancer après chaque modification d'un SVG
+- `cardio.js` : ceinture cardio Bluetooth (service standard « Heart Rate ») : pouls affiché, témoin de connexion, reconnexion
 - `gabarits.js` : 40/20, Tabata, séances types « N × (effort / récup) », Personnaliser, Cardio et « Surprends-moi »
 - `app.js` : déroulement de la séance, pause, accueil et réglages
 
@@ -22,7 +23,7 @@ python3 -m http.server 8000      # puis http://localhost:8000
 ```
 Sur le téléphone, il faut HTTPS (écran toujours allumé, plus tard Bluetooth) : GitHub Pages.
 
-Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
+Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=sim` simule une ceinture cardio.
 
 À chaque version, changer le numéro `?v=…` des fichiers CSS et JS dans `index.html` : sinon le navigateur peut garder les anciens fichiers en cache (environ 10 min sur GitHub Pages).
 

@@ -40,6 +40,8 @@ const etat = {
   attenteRelache: false,
   masque: localStorage.getItem(CLE.masque) === '1',
   tsPrec: null,
+  pouls: null,          // par segment : { somme, n, max } du pouls mesuré
+  prochainEchantillon: 0,
 };
 const segActuel = () => etat.seance?.segs[Math.max(0, etat.idx)];
 const blocDe = (s) => etat.seance.blocs[s.bloc];
@@ -133,7 +135,6 @@ function majSegmentAffiche(i) {
   texte($('resistance-val'), String(s.resistance));
   [...$('barre-effort').children].forEach((sp, k) => sp.classList.toggle('on', k < s.effort));
   [...$('barre-resistance').children].forEach((sp, k) => sp.classList.toggle('on', k < s.resistance));
-  texte($('zone-cible'), s.zone != null ? `zone ${s.zone}` : '');
 }
 
 let minuterieBanniere = null;
@@ -154,7 +155,9 @@ function demarrer() {
   pleinEcran();
   verrouiller();
   history.pushState({ seance: true }, ''); // le geste retour mettra en pause
-  Object.assign(etat, { ecoule: 0, idx: -1, faits: new Set(), annoncees: new Set(), miFait: false });
+  Object.assign(etat, { ecoule: 0, idx: -1, faits: new Set(), annoncees: new Set(), miFait: false, prochainEchantillon: 0 });
+  etat.pouls = etat.seance.segs.map(() => ({ somme: 0, n: 0, max: 0 }));
+  majPouls();
   Object.assign(anim, { rpm: 0, angle: 0, defil: 0 });
   construireListe();
   majSegmentAffiche(0);
@@ -250,6 +253,7 @@ function finir(complete) {
   $('fin-detail').textContent = complete
     ? `${nomSeance} · ${fmt(etat.seance.total)}`
     : `${nomSeance} · ${fmt(Math.min(etat.ecoule, etat.seance.total))} sur ${fmt(etat.seance.total)}`;
+  afficherGraphiquePouls();
   $('pause').classList.add('cache');
   $('decompte').classList.add('cache');
   liberer();
@@ -365,6 +369,77 @@ function gererTemps() {
 }
 
 /* ============================================================
+   Pouls (ceinture cardio) : affichage, mesures par étape, graphique de fin
+   ============================================================ */
+// Une mesure par seconde de séance (hors pauses), seulement si elle est récente et le contact bon.
+function echantillonnerPouls() {
+  while (etat.ecoule >= etat.prochainEchantillon) {
+    etat.prochainEchantillon += 1;
+    if (!cardio.valide() || etat.idx < 0) continue;
+    const m = etat.pouls[Math.min(etat.idx, etat.pouls.length - 1)];
+    m.somme += cardio.bpm;
+    m.n++;
+    m.max = Math.max(m.max, cardio.bpm);
+  }
+}
+
+// Encadré du cœur : bat à chaque mesure ; gris et « -- » quand le chiffre n'est plus fiable.
+function majPouls(evenement) {
+  const e = cardio.etat();
+  $('pouls').classList.toggle('cache', e === 'aucune');
+  $('pouls').classList.toggle('perdu', e !== 'ok');
+  texte($('bpm'), e === 'ok' ? String(cardio.bpm) : e === 'contact' ? 'contact ?' : '--');
+  if (evenement === 'mesure' && e === 'ok') {
+    const c = $('coeur');
+    c.classList.remove('bat');
+    void c.offsetWidth; // relance l'animation
+    c.classList.add('bat');
+  }
+  // accueil : bouton et état de la ceinture
+  const libelles = { ok: `Connectée · ♥ ${cardio.bpm}`, contact: 'Connectée · contact ?', perdu: 'Signal perdu, reconnexion…', connexion: 'Connexion…', aucune: '' };
+  texte($('etat-cardio'), libelles[e]);
+  texte($('btn-cardio'), cardio.appareil ? '♥ Changer de ceinture' : '♥ Connecter ma ceinture');
+}
+
+// Fin : une colonne par étape, largeur selon la durée, hauteur selon le pouls moyen, couleur de l'intensité.
+function afficherGraphiquePouls() {
+  const bloc = $('fin-pouls');
+  const segs = etat.seance.segs;
+  const fin = Math.min(etat.ecoule, etat.seance.total);
+  const cols = segs.map((s, i) => ({ s, m: etat.pouls?.[i], debut: s.debut, fin: Math.min(s.fin, fin) }))
+    .filter((c) => c.fin > c.debut);
+  const avec = cols.filter((c) => c.m?.n);
+  bloc.classList.toggle('cache', !avec.length);
+  if (!avec.length) return;
+  const n = avec.reduce((t, c) => t + c.m.n, 0);
+  texte($('pouls-moyen'), String(Math.round(avec.reduce((t, c) => t + c.m.somme, 0) / n)));
+  texte($('pouls-max'), String(Math.max(...avec.map((c) => c.m.max))));
+
+  const svg = $('graphique-pouls');
+  requestAnimationFrame(() => { // dimensions connues une fois l'écran de fin affiché
+    const W = svg.clientWidth || 600, H = svg.clientHeight || 200;
+    const gauche = 34, bas = H - 10, haut = 8;
+    const moyennes = avec.map((c) => c.m.somme / c.m.n);
+    const ymin = Math.max(40, Math.floor((Math.min(...moyennes) - 15) / 10) * 10);
+    const ymax = Math.ceil((Math.max(...moyennes) + 5) / 10) * 10;
+    const y = (v) => bas - ((v - ymin) / (ymax - ymin)) * (bas - haut);
+    const x = (t) => gauche + ((t - cols[0].debut) / (fin - cols[0].debut)) * (W - gauche);
+    let h = '';
+    // lignes de repère tous les 20 battements
+    for (let v = Math.ceil(ymin / 20) * 20; v <= ymax; v += 20) {
+      h += `<line x1="${gauche}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="repere"/><text x="${gauche - 6}" y="${y(v) + 4}" class="axe">${v}</text>`;
+    }
+    for (const c of avec) {
+      const x0 = x(c.debut) + 0.5, x1 = x(c.fin) - 0.5, moy = c.m.somme / c.m.n;
+      h += `<rect x="${x0}" y="${y(moy)}" width="${Math.max(1, x1 - x0)}" height="${bas - y(moy)}" rx="2" fill="${COULEURS[c.s.intensite]}"/>`;
+      if (x1 - x0 >= 28) h += `<text x="${(x0 + x1) / 2}" y="${y(moy) + 16}" class="valeur">${Math.round(moy)}</text>`;
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = h;
+  });
+}
+
+/* ============================================================
    Boucle d'animation
    ============================================================ */
 function majInterface() {
@@ -392,6 +467,7 @@ function boucle(ts) {
   }
   if (etat.mode === 'course') {
     etat.ecoule += dt * ACCEL;
+    echantillonnerPouls();
     gererTemps();
   }
   if (etat.mode !== 'accueil' && etat.mode !== 'fin') {
@@ -739,6 +815,24 @@ $('btn-reprendre').addEventListener('click', siActif(reprendre));
 $('btn-quitter').addEventListener('pointerdown', debutQuitter);
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('btn-quitter').addEventListener(type, annulerQuitter);
 $('btn-quitter').addEventListener('contextmenu', (e) => e.preventDefault());
+// Ceinture cardio : visible seulement si le navigateur gère le Bluetooth (ou en test : ?pouls=sim).
+cardio.ecouteurs.add(majPouls);
+if (PARAMS.get('pouls') === 'sim') {
+  cardio.simuler(() => (etat.mode === 'course' && segActuel() ? 62 + 11 * segActuel().effort : 75));
+}
+if (!cardio.disponible() && !cardio.simulation) {
+  $('btn-cardio').disabled = true;
+  texte($('avis-cardio'), 'Ceinture cardio : il faut Chrome sur Android (Bluetooth).');
+}
+$('btn-cardio').addEventListener('click', async () => {
+  try {
+    await cardio.choisir();
+  } catch (err) {
+    if (err.name !== 'NotFoundError') texte($('avis-cardio'), `Connexion impossible : ${err.message}`);
+  }
+});
+majPouls();
+
 $('btn-accueil').addEventListener('click', () => {
   etat.mode = 'accueil';
   montrer('accueil');
