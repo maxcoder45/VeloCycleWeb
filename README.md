@@ -23,6 +23,8 @@ Sur le téléphone, il faut HTTPS (écran toujours allumé, plus tard Bluetooth)
 
 Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
 
+À chaque version, changer le numéro `?v=…` des fichiers CSS et JS dans `index.html` : sinon le navigateur peut garder les anciens fichiers en cache (environ 10 min sur GitHub Pages).
+
 ## Pendant la séance
 - **Appui long** (une demi-seconde) sur l'écran : pause. Aussi : geste retour, appel, verrouillage.
 - Pause silencieuse. **Reprendre** : immédiat après moins de 30 s de pause ; sinon décompte 3-2-1 en bips et rappel de l'étape.
