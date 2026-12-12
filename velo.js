@@ -171,6 +171,7 @@ const TEINTS = {
 const VELO = {
   roueArr: [-41, -7], roueAv: [60, -7], rayon: 34,
   selle: [-14, -62], tete: [46, -64], douille: [49, -50],
+  tigeSelle: [-2.2, -6], // selle montée : la tige sort plus du cadre (dans l'axe de la tige illustrée)
 };
 // Prises sur le guidon de route (vue de côté) : choisies par l'animation, sans valeur de consigne.
 const PRISES = { centre: [52, -71.5], cocottes: [58, -73], bas: [57.5, -57.8] }; // pivots du guidon illustré
@@ -180,13 +181,14 @@ const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
 
 function poseCible(s) {
   const debout = s.position === 'debout';
-  let hx = -22, hy = -80, allonge = 0.9; // allonge : bras plus ou moins tendus
-  if (debout) { hx = 2; hy = -87; allonge = 0.86; }
-  else if (s.intensite === 'sprint') { hx = -20; allonge = 0.82; }
-  else if (s.terrain.startsWith('montee')) { hx = -25; hy = -79; }
+  // assis : genou à environ 150° en bas du coup de pédale, coudes à environ 150° (bras presque tendus)
+  let hx = -22, hy = -86, allonge = 0.97; // allonge : distance épaule-main / longueur du bras tendu
+  if (debout) { hx = 2; hy = -87; allonge = 0.95; }
+  else if (s.intensite === 'sprint') { hx = -20; allonge = 0.93; }
+  else if (s.terrain.startsWith('montee')) { hx = -25; hy = -85; }
   // position naturelle des mains : centre en récupération, en bas pour un sprint assis, cocottes sinon
   const prise = s.intensite === 'recup' ? 'centre' : s.intensite === 'sprint' && !debout ? 'bas' : 'cocottes';
-  if (prise === 'bas') allonge = Math.min(allonge, 0.84);
+  if (prise === 'bas') allonge = Math.min(allonge, 0.93); // bas du guidon : coudes un peu plus pliés
   const [mx, my] = PRISES[prise];
   return {
     hx, hy, allonge, mx, my, debout: debout ? 1 : 0,
@@ -199,7 +201,7 @@ function poseCible(s) {
 
 const anim = {
   rpm: 0, angle: 0, defil: 0, t: 0,
-  pose: { hx: -22, hy: -80, allonge: 0.9, mx: 61, my: -72, debout: 0, pente: 0, couleur: [46, 204, 113], sprint: 0 },
+  pose: { hx: -22, hy: -86, allonge: 0.97, mx: 61, my: -72, debout: 0, pente: 0, couleur: [46, 204, 113], sprint: 0 },
   cible: null,
 };
 
@@ -321,7 +323,10 @@ function dessinerVelo() {
     dessinerPiece(roue, c, rot, { ancre: c });
   }
   dessinerPiece('cadre-velo', [0, 0]);
-  dessinerPiece('selle-velo', VELO.selle);
+  const [sx, sy] = VELO.selle, [tx, ty] = VELO.tigeSelle;
+  const st = STYLES_PIECES['velo-tiges'];
+  trait([[sx, sy], [sx + tx, sy + ty]], st.w, st.s);
+  dessinerPiece('selle-velo', [sx + tx, sy + ty]);
   dessinerPiece('guidon-velo', VELO.tete);
 }
 
@@ -355,11 +360,12 @@ function dessinerCycliste(angle) {
     p.hy + p.debout * 1.5 * Math.cos(angle * 2) + souffle * 0.4,
   ];
   const main = [p.mx, p.my];
-  const brasTot = L.bras + L.avantBras;
-  // l'épaule se place pour que la main atteigne la prise, bras plus ou moins tendus
-  const epaule = ik(hanche[0], hanche[1], main[0], main[1], L.tronc, brasTot * (p.allonge + souffle * 0.012), -1);
-  const aTronc = angleDe(hanche, epaule);
   const sil = tenue.silhouette === 'femme' ? 'femme' : 'homme';
+  const pm = pivot('avant-bras-' + sil, 'main'); // de coude à main (prise), plus long que coude-poignet
+  const avantBras = Math.hypot(pm[0], pm[1]);
+  // l'épaule se place pour que la main atteigne la prise, bras plus ou moins tendus
+  const epaule = ik(hanche[0], hanche[1], main[0], main[1], L.tronc, (L.bras + avantBras) * (p.allonge + souffle * 0.006), -1);
+  const aTronc = angleDe(hanche, epaule);
   // la tête regarde devant (presque à l'horizontale), quelle que soit l'inclinaison du dos
   const rotTete = 0.15 + 0.15 * (aTronc + 0.75);
   const cou = versMonde(hanche, aTronc, pivot('tronc-' + sil, 'tronc-cou'));
@@ -376,8 +382,7 @@ function dessinerCycliste(angle) {
   if (sil === 'homme') dessinerPiece('cheveux-homme', centreTete, rotTete);
   dessinerPiece('casque-aero', centreTete, rotTete);
   // bras : la main (au bout de l'avant-bras) tient la prise
-  const pm = pivot('avant-bras-' + sil, 'main');
-  const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, Math.hypot(pm[0], pm[1]), 1);
+  const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, avantBras, 1);
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
   dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, main) - Math.atan2(pm[1], pm[0]));
 }
