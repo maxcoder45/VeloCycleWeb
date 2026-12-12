@@ -16,55 +16,120 @@ const APPAREIL = {
     'montee-raide': { nom: 'Montée raide', pente: 10, resistance: 8 },
     'descente':     { nom: 'Descente',     pente: -4, resistance: 2 },
   },
+  // Consignes pour chaque niveau d'intensité (séances types, Personnaliser).
+  niveaux: {
+    facile:    { effort: 3,  resistance: 3, cadence: [85, 95],   terrain: 'plat' },
+    soutenu:   { effort: 5,  resistance: 5, cadence: [85, 95],   terrain: 'faux-plat' },
+    difficile: { effort: 8,  resistance: 7, cadence: [85, 95],   terrain: 'faux-plat' },
+    max:       { effort: 10, resistance: 6, cadence: [100, 110], terrain: 'plat' },
+  },
+  recups: {
+    facile:  { effort: 2, resistance: 2, cadence: [75, 85], terrain: 'plat' },
+    soutenu: { effort: 5, resistance: 4, cadence: [85, 95], terrain: 'plat' },
+  },
+  // Variante debout d'un effort : en côte, un cran de résistance de plus, cadence plus basse.
+  debout: (seg) => ({ position: 'debout', terrain: 'montee', resistance: Math.min(10, seg.resistance + 1), cadence: [70, 80] }),
+  // Conseils de forme, par contexte (tirés au hasard, sans répéter les plus récents).
   conseils: {
     plat: [
-      'Épaules relâchées, coudes légèrement fléchis.',
-      'Engage tes abdos, le haut du corps reste calme.',
-      'Pédale en cercle : pousse, puis tire.',
-      'Trouve ton rythme, respire profondément.',
-      'Mains légères sur le guidon.',
+      'Épaules basses, loin des oreilles.',
+      "Coudes vers l'intérieur, légèrement fléchis.",
+      'Relâche ta prise sur le guidon.',
+      'Regarde devant, allonge la nuque.',
+      'Poitrine ouverte, respire.',
+      'Nombril vers la colonne, engage le centre.',
+      'Dos long et plat.',
+      'Pousse dans les talons, pieds à plat.',
+      'Genoux bien alignés, comme sur des rails.',
+      'Pédale en cercle : pousse et tire.',
+      'Desserre les orteils.',
+    ],
+    effort: [
+      'Fixe le bassin, zéro rebond.',
+      'Poids dans les jambes, pas sur les mains.',
+      'Nombril vers la colonne, engage le centre.',
+      "Trouve ta zone inconfortable, c'est là que tu progresses.",
+      'Ne pense pas à la fin, reste dans ce coup de pédale.',
+      'Fais confiance à ton entraînement, tiens bon !',
+      "C'est difficile, mais tu es capable !",
     ],
     montee: [
-      'Recule un peu sur la selle.',
-      "Haut du corps immobile, c'est les jambes qui travaillent.",
-      'Garde une cadence régulière, même si ça force.',
-      "Ça monte, mais t'es capable. Respire.",
+      'Ancre-toi dans la selle, pousse avec les fessiers.',
+      'Fixe le bassin, zéro rebond.',
+      'Poids dans les jambes, pas sur les mains.',
+      'Dos long, poitrine ouverte, respire.',
+      "C'est difficile, mais tu es capable !",
+      'Ne pense pas à la fin, reste dans ce coup de pédale.',
     ],
     debout: [
-      'Garde une prise légère sur le guidon.',
-      'Hanches au-dessus de la selle, pas de balancement.',
-      'Dos droit, regard devant.',
-      'Laisse ton poids descendre dans les pédales.',
+      'Hanches au-dessus de la selle.',
+      "Debout sur les pédales, hanches vers l'arrière.",
+      'Poids dans les jambes, pas sur les mains.',
+      'Regarde devant, allonge la nuque.',
+      'Genoux bien alignés, comme sur des rails.',
     ],
     sprint: [
-      'Assez de résistance pour ne pas rebondir sur la selle.',
-      'Regard devant, mains détendues.',
-      'Dos plat, coudes fléchis.',
-      'Vite les jambes, le haut du corps reste calme.',
+      'Garde la cadence, lâche rien !',
+      'Un coup de pédale de plus à chaque seconde !',
+      'Fixe le bassin, zéro rebond.',
+      'Coudes fléchis, épaules basses.',
+      'Haut du corps calme, tout dans les jambes.',
     ],
     recup: [
-      "Prends une gorgée d'eau.",
-      'Respire profondément, relâche les épaules.',
+      'Scanne ta posture, de la tête aux pieds.',
+      "Souffle fort, prends une gorgée d'eau.",
+      "Une gorgée d'eau, garde les jambes en mouvement.",
+      'Détends la mâchoire, relâche le front.',
       'Laisse redescendre le cœur.',
-      'Secoue tes mains, détends ta mâchoire.',
+      'Épaules basses, loin des oreilles.',
+    ],
+    echauffement: [
+      'Commence léger, réveille tes jambes.',
+      'Laisse ta journée à la porte, ce moment-là est pour toi.',
+      'Vérifie tes sangles, genoux alignés.',
+      'Inspire par le nez, expire par la bouche.',
+      'Pédale en cercle : pousse et tire.',
+    ],
+    calme: [
+      'Enlève la résistance, laisse tourner les jambes.',
+      'Ralentis le souffle, fais redescendre le cœur.',
+      'Scanne ta posture, de la tête aux pieds.',
+      'Détends la mâchoire, relâche les épaules.',
+    ],
+    cardio: [
+      'Inspire par le nez, expire fort par la bouche.',
+      'Épaules basses, loin des oreilles.',
+      'Relâche ta prise sur le guidon.',
+      'Dos long et plat.',
+      'Pédale en cercle : pousse et tire.',
+      'Genoux bien alignés, comme sur des rails.',
+      'Détends la mâchoire, relâche le front.',
+      "Une gorgée d'eau, garde les jambes en mouvement.",
+      'Scanne ta posture, de la tête aux pieds.',
+      'Ne pense pas à la fin, reste dans ce coup de pédale.',
     ],
   },
 };
 
 function contexteConseil(s) {
+  if (s.libre) return 'cardio';
+  if (s.nom.startsWith('Échauffement')) return 'echauffement';
+  if (s.nom.startsWith('Retour au calme')) return 'calme';
   if (s.position === 'debout') return 'debout';
   if (s.intensite === 'sprint') return 'sprint';
   if (s.intensite === 'recup') return 'recup';
   if (s.terrain.startsWith('montee')) return 'montee';
+  if (s.intensite === 'effort') return 'effort';
   return 'plat';
 }
 
 // Posture pour la voix : seulement « debout » (la prise des mains est au choix du cycliste).
 function postureParlee(s) {
-  return s.position === 'debout' ? 'debout' : '';
+  return s.position === 'debout' && !s.libre ? 'debout' : '';
 }
 // Version courte pour l'écran (« debout · R8 · 70–80 »)
 function resumeEcran(s) {
+  if (s.libre) return 'à ton rythme';
   const p = [];
   if (s.position === 'debout') p.push('debout');
   p.push(`R${s.resistance}`);

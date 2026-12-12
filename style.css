@@ -25,7 +25,7 @@ button { border: 0; border-radius: 14px; padding: .8em 1.2em; cursor: pointer; }
 
 /* ---------- Accueil ---------- */
 #accueil { overflow-y: auto; place-items: center; padding: 16px; }
-.accueil-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: min(980px, 100%); }
+.accueil-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; width: min(980px, 100%); }
 @media (orientation: portrait) { .accueil-grille { grid-template-columns: 1fr; } }
 .colonne { display: flex; flex-direction: column; gap: 14px; }
 h1 { margin: 0; font-size: 2rem; }
@@ -176,3 +176,36 @@ body.masque .col-droite { display: none; }
 .paire { display: flex; gap: 10px; }
 .paire label { flex: 1; min-width: 0; }
 .paire select { width: 100%; }
+
+/* ---------- V2.3 ---------- */
+.onglets { display: flex; gap: 6px; background: #0f1729; border: 1px solid #2c3a5c; border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+.onglets button { flex: 1; background: none; padding: .55em; font-weight: 600; color: var(--doux); }
+.onglets button.choisi { background: #26324f; color: var(--texte); }
+.ligne-cadre { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; }
+.ligne-cadre .segmente button { padding: .45em .8em; }
+.surprise { display: flex; gap: 6px; align-items: stretch; }
+.surprise select { padding: .4em; }
+.rouge { color: #ff5a5a; }
+.bleu { color: #5aa2ff; }
+.perso { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; background: #121a2d; border-radius: 12px; padding: 10px; }
+.perso-ligne { display: flex; gap: 8px; align-items: center; }
+.perso-ligne select { flex: 1; min-width: 0; }
+.perso-titre { width: 6.5em; flex: none; color: var(--doux); font-size: .9rem; font-weight: 600; }
+.perso-titre.rouge { color: #ff5a5a; }
+.perso-titre.bleu { color: #5aa2ff; }
+.pas { display: flex; align-items: center; gap: 12px; }
+.pas button { padding: .3em .9em; font-size: 1.2rem; }
+.pas b { min-width: 2ch; text-align: center; font-size: 1.2rem; }
+select optgroup { color: var(--doux); }
+
+/* cardio : pas de consigne de cadence, d'effort ni de résistance */
+body.libre .consigne, body.libre .bloc-barre { visibility: hidden; }
+body.libre #cadence { font-size: min(7vh, 3vw); white-space: normal; }
+#liste-segments li .n { flex: 1; min-width: 0; }
+.segmente button { padding: .55em .6em; white-space: nowrap; font-size: .95rem; flex: 1; }
+#choix-duree { width: 100%; }
+.choix-duree:has(#choix-duree) { flex: 1 1 100%; }
+.ligne-boutons { flex-wrap: wrap; }
+.ligne-boutons .principal { flex: 1 1 150px; }
+.surprise { flex: 1 1 auto; }
+.surprise button { flex: 1; }

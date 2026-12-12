@@ -10,12 +10,11 @@ téléphone en paysage sur le guidon.
 - `style.css` : mise en page paysage, gros chiffres
 - `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
 - `velo.js` : module de l'appareil « vélo » (terrains, conseils de forme, tenue, animation)
-- `gabarits.js` : gabarits 40/20 (ou 30/30) et Tabata, en 20, 25 ou 30 min, et variantes « Surprends-moi »
+- `gabarits.js` : 40/20, Tabata, séances types « N × (effort / récup) », Personnaliser, Cardio et « Surprends-moi »
 - `app.js` : déroulement de la séance, pause, accueil et réglages
-- `seances/mixte-25min.json` : la séance fixe « Mixte 25 min »
 
 ## Essayer
-La page doit être servie en HTTP(S) (le fichier JSON est lu par `fetch`) :
+La page doit être servie en HTTP(S) :
 ```
 python3 -m http.server 8000      # puis http://localhost:8000
 ```
@@ -55,8 +54,16 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite.
 - `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
 
 ## Accueil
-- Choix du gabarit et de la durée, aperçu du profil d'intensité, « Surprends-moi » (variante au hasard).
-- **Sans voix (bips seulement)** et **Programme masqué** (pas de liste des étapes : la scène prend la place, seuls le temps de l'étape et le temps total restent).
+- Onglet **Intervalles** :
+  - 40/20 (10 à 45 min) et Tabata (5 à 30 min) ;
+  - huit séances types à durée fixe, « 10 × (1 min / 3 min) », etc. : effort en rouge, récupération en bleu ;
+  - **Personnaliser** : répétitions, durée et niveau de l'effort et de la récupération, mémorisés.
+- Onglet **Cardio** : 30, 45, 60 ou 90 min « à ton rythme », sans consigne d'effort ni de cadence.
+- Niveaux d'intensité : Facile (effort 1-4), Soutenu (5-6), Difficile (7-8), Max (9-10).
+- Séances types : efforts de 1 min en alternance assis / debout ; de 3 à 5 min, la dernière minute debout ; sprints de 30 s assis.
+- **Échauffement** 10 min ou 0, **retour au calme** 5 min ou 0, pour toutes les séances. La durée choisie est celle du corps de la séance ; le total est affiché.
+- **Surprends-moi** en 10 à 60 min, échauffement et retour au calme compris : un intervalle au hasard (jamais le cardio) ; les séances types gardent leur forme, avec au moins 3 répétitions.
+- **Sans voix (bips seulement)** et **Programme masqué** (pas de liste des étapes : la scène prend la place).
 - Silhouette homme (maillot) ou femme (camisole, queue de cheval, couleur des cheveux), tenue (9 palettes) et teint, mémorisés ; le haut prend la couleur de l'intensité. Casque aérodynamique.
 - Conçue pour Chrome sur Android : un avertissement s'affiche une fois sur les autres appareils.
 

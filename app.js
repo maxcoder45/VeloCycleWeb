@@ -1,5 +1,5 @@
 'use strict';
-/* Vélo coach — application (V2.2.1)
+/* Vélo coach — application (V2.3)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js (commun), velo.js (appareil) et gabarits.js. */
 
@@ -9,10 +9,11 @@
 const PARAMS = new URLSearchParams(location.search);
 // ?x=10 accélère le temps de la séance (pour tester sans pédaler 25 minutes).
 const ACCEL = Math.min(60, Math.max(1, Number(PARAMS.get('x')) || 1));
-const SEANCE_FIXE = 'seances/mixte-25min.json';
 const CLE = {
   voix: 'velo.voix', sansVoix: 'velo.sansVoix', masque: 'velo.masque', averti: 'velo.avertiVu',
-  seance: 'velo.seanceJSON', gabarit: 'velo.gabarit', duree: 'velo.duree', tenue: 'velo.tenue', teint: 'velo.teint',
+  seance: 'velo.seanceJSON', gabarit: 'velo.gabarit', tenue: 'velo.tenue', teint: 'velo.teint',
+  type: 'velo.type', durees: 'velo.durees', dureeCardio: 'velo.dureeCardio', dureeSurprise: 'velo.dureeSurprise',
+  echauf: 'velo.echauf', calme: 'velo.calme', perso: 'velo.perso',
   silhouette: 'velo.silhouette', cheveux: 'velo.cheveux',
 };
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
@@ -51,6 +52,7 @@ function phraseCadence(s) {
 }
 // « debout, monte la résistance à 8, cadence 70 à 80 »
 function infosParlees(s, ref) {
+  if (s.libre) return 'à ton rythme';
   const m = [];
   const post = postureParlee(s);
   if (post) m.push(post);
@@ -62,7 +64,7 @@ function infosParlees(s, ref) {
 const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // Nom d'un bloc : en mode masqué, on ne dévoile pas le nombre de répétitions.
 const nomBlocEcran = (b) => (etat.masque ? b.tete.nom : b.nom);
-const nomBlocParle = (b) => (b.repete && !etat.masque ? `${b.tete.nom}, ${b.n} fois ${b.tete.duree} secondes` : b.tete.nom);
+const nomBlocParle = (b) => (b.repete && !etat.masque ? b.nomParle || `${b.tete.nom}, ${b.n} fois ${b.tete.duree} secondes` : b.tete.nom);
 const nomSegEcran = (s) => (s.rep && !etat.masque ? `${s.nom} ${s.rep}` : s.nom);
 
 function tonSegment(s) {
@@ -121,10 +123,13 @@ function majSegmentAffiche(i) {
 
   document.documentElement.style.setProperty('--int', COULEURS[s.intensite]);
   texte($('nom-seg'), nomSegEcran(s));
-  texte($('cadence'), s.cadence[0] === s.cadence[1] ? `${s.cadence[0]}` : `${s.cadence[0]}–${s.cadence[1]}`);
-  texte($('terrain'), APPAREIL.terrains[s.terrain].nom);
-  texte($('posture'), s.position === 'debout' ? 'Debout' : 'Assis');
+  // cardio : pas de consigne, « À ton rythme »
+  document.body.classList.toggle('libre', s.libre);
+  texte($('cadence'), s.libre ? 'À ton rythme' : s.cadence[0] === s.cadence[1] ? `${s.cadence[0]}` : `${s.cadence[0]}–${s.cadence[1]}`);
+  texte($('terrain'), s.libre ? 'Cardio' : APPAREIL.terrains[s.terrain].nom);
+  texte($('posture'), s.libre ? 'Position au choix' : s.position === 'debout' ? 'Debout' : 'Assis');
   texte($('effort-val'), String(s.effort));
+  texte($('niveau-val'), NIVEAUX[niveauDe(s.effort)]);
   texte($('resistance-val'), String(s.resistance));
   [...$('barre-effort').children].forEach((sp, k) => sp.classList.toggle('on', k < s.effort));
   [...$('barre-resistance').children].forEach((sp, k) => sp.classList.toggle('on', k < s.resistance));
@@ -240,7 +245,7 @@ function finir(complete) {
     bip(1320, 0.5);
     coach.dire(tirer('fin'), { ton: 'doux' });
   }
-  const nomSeance = etat.masque && choix.graine !== 0 ? 'Séance surprise' : etat.seance.nom;
+  const nomSeance = etat.masque && choix.surprise ? 'Séance surprise' : etat.seance.nom;
   $('fin-titre').textContent = complete ? 'Séance terminée 🎉' : 'Séance arrêtée';
   $('fin-detail').textContent = complete
     ? `${nomSeance} · ${fmt(etat.seance.total)}`
@@ -257,7 +262,8 @@ function finir(complete) {
      quand on change de bloc ; un bandeau « Ensuite : … » l'accompagne.
    - Au changement : un mot court (« Go ! », « Récupère. ») ; dans un bloc répété, rien
      sauf « Dernier ! » à la dernière répétition et un mot à la fin du bloc.
-   - Conseils de forme seulement sur les segments seuls d'au moins 45 s.
+   - Conseils de forme sur les segments seuls d'au moins 45 s, et sur ceux de 2 min et plus dans un bloc ;
+     « Dernières 15 secondes » à la fin d'un effort de 2 min et plus.
    - Les bips 3-2-1 et le bip de départ, toujours. */
 function debutSegment(i) {
   const { segs, blocs, dernierEffort } = etat.seance;
@@ -274,11 +280,19 @@ function debutSegment(i) {
   if (i > 0 && nouveauBloc) {
     if (i === dernierEffort && !b.repete) phrase = tirer('dernier');
     else if (blocs[prec.bloc].repete) phrase = `${tirer('finBloc')}${s.intensite === 'recup' ? ' ' + tirer('motRecup') : ''}`;
-    else phrase = estEffort(s) ? tirer('motGo') : s.intensite === 'recup' ? tirer('motRecup') : tirer('motDoux');
+    else phrase = s.intensite === 'sprint' ? tirer('motSprint') : estEffort(s) ? tirer('motGo') : s.intensite === 'recup' ? tirer('motRecup') : tirer('motDoux');
     // pas d'annonce préalable (enchaînement de récupérations) : on donne l'information maintenant
     if (!etat.annoncees.has(i)) phrase += ` ${s.nom}, ${infosParlees(s, prec)}.`;
-  } else if (!nouveauBloc && b.repete && s.pos === 0 && s.k === s.n && estEffort(s)) {
-    phrase = tirer('dernierRep');
+  } else if (!nouveauBloc && b.repete && estEffort(s)) {
+    // dans un bloc : « Dernier ! » à la dernière répétition ; un mot quand la position change
+    const derniere = s.pos === 0 && s.k === s.n;
+    const effPrec = [...segs.slice(b.premier, i)].reverse().find(estEffort);
+    let posture = '';
+    if (prec && estEffort(prec) && s.position === 'debout' && prec.position !== 'debout') posture = tirer('deboutFin');
+    else if (s.position === 'debout' && effPrec && effPrec.position !== 'debout') posture = tirer('debout');
+    // alternance (même rang dans la répétition, posture différente) : on annonce le retour assis
+    else if (effPrec && effPrec.position === 'debout' && effPrec.pos === s.pos) posture = tirer('assis');
+    phrase = [derniere ? tirer('dernierRep') : '', posture].filter(Boolean).join(' ');
   }
   if (phrase) coach.dire(phrase, { ton: tonSegment(s), prioritaire: true });
   if (nouveauBloc && i > 0) banniere(s.message || `${nomBlocEcran(b)} · ${resumeEcran(s)}`);
@@ -321,10 +335,18 @@ function gererTemps() {
     for (const k of [3, 2, 1]) if (reste <= k && reste > k - 1 && une(`bip${k}`)) bipCompte();
   }
 
-  // Conseils de forme : segments seuls et assez longs, jamais près d'une annonce
-  const seul = !b.repete;
+  // Effort long (2 min et plus d'affilée) : « Dernières 15 secondes » avant la récupération
+  if (estEffort(s) && (!suiv || !estEffort(suiv)) && reste <= 15 && reste > 13 && une('d15')) {
+    let debutEffort = s.debut;
+    for (let j = i - 1; j >= 0 && estEffort(segs[j]); j--) debutEffort = segs[j].debut;
+    if (s.fin - debutEffort >= 120 && !coach.parle()) coach.dire(tirer('derniere15'), { ton: 'motive' });
+  }
+
+  // Conseils de forme : segments seuls d'au moins 45 s, ou de 2 min et plus dans un bloc ;
+  // jamais près d'une annonce
+  const seul = !b.repete || s.duree >= 120;
   if (seul && s.duree >= 45 && dans >= 15 && reste > delai + 8 && une('conseil0')) {
-    const c = s.message || tirer(contexteConseil(s));
+    const c = (s.k > 1 ? '' : s.message) || tirer(contexteConseil(s));
     coach.dire(c, { ton: tonSegment(s) });
     banniere(c);
   }
@@ -336,7 +358,7 @@ function gererTemps() {
   }
 
   // Mi-parcours, à un moment calme
-  if (!etat.miFait && etat.ecoule >= total / 2 && seul && dans > 3 && reste > delai + 8 && !coach.parle()) {
+  if (!etat.miFait && etat.ecoule >= total / 2 && (seul || !estEffort(s)) && dans > 3 && reste > delai + 8 && !coach.parle()) {
     etat.miFait = true;
     coach.dire(tirer('mi'), { ton: 'motive' });
   }
@@ -383,80 +405,173 @@ function boucle(ts) {
 /* ============================================================
    Accueil : choix de la séance
    ============================================================ */
+const lireJSON = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } };
+const PERSO_DEFAUT = { n: 6, effort: 60, nivEffort: 'difficile', recup: 120, nivRecup: 'facile' };
+const PERSO_EFFORTS = [15, 20, 30, 40, 45, 60, 90, 120, 180, 240, 300];
+const PERSO_RECUPS = [10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240];
 const choix = {
+  type: localStorage.getItem(CLE.type) === 'cardio' ? 'cardio' : 'intervalles',
   gabarit: localStorage.getItem(CLE.gabarit) || '40-20',
-  duree: Number(localStorage.getItem(CLE.duree)) || 25,
-  graine: 0,
+  durees: lireJSON(CLE.durees, {}),          // durée choisie pour chaque gabarit (min)
+  dureeCardio: Number(localStorage.getItem(CLE.dureeCardio)) || 45,
+  dureeSurprise: Number(localStorage.getItem(CLE.dureeSurprise)) || 30,
+  echauf: localStorage.getItem(CLE.echauf) !== '0',
+  calme: localStorage.getItem(CLE.calme) !== '0',
+  perso: { ...PERSO_DEFAUT, ...lireJSON(CLE.perso, {}) },
+  surprise: null,                             // { graine, minutes } quand « Surprends-moi » a tiré une séance
 };
-if (!DUREES.includes(choix.duree)) choix.duree = 25;
+if (!DUREES_CARDIO.includes(choix.dureeCardio)) choix.dureeCardio = 45;
+if (!DUREES_SURPRISE.includes(choix.dureeSurprise)) choix.dureeSurprise = 30;
+
+function memoriserChoix() {
+  localStorage.setItem(CLE.type, choix.type);
+  localStorage.setItem(CLE.gabarit, choix.gabarit);
+  localStorage.setItem(CLE.durees, JSON.stringify(choix.durees));
+  localStorage.setItem(CLE.dureeCardio, choix.dureeCardio);
+  localStorage.setItem(CLE.dureeSurprise, choix.dureeSurprise);
+  localStorage.setItem(CLE.echauf, choix.echauf ? '1' : '0');
+  localStorage.setItem(CLE.calme, choix.calme ? '1' : '0');
+  localStorage.setItem(CLE.perso, JSON.stringify(choix.perso));
+}
+
+// Durées offertes pour la séance affichée (aucune pour une séance à durée fixe)
+function dureesOffertes() {
+  if (choix.type === 'cardio') return DUREES_CARDIO;
+  return GABARITS[choix.gabarit]?.durees || [];
+}
+function dureeChoisie() {
+  if (choix.type === 'cardio') return choix.dureeCardio;
+  const l = dureesOffertes();
+  const d = choix.durees[choix.gabarit];
+  return l.includes(d) ? d : l[Math.min(2, l.length - 1)];
+}
 
 function remplirChoixSeance() {
   const sel = $('choix-gabarit');
   sel.innerHTML = '';
-  for (const [id, gb] of Object.entries(GABARITS)) sel.add(new Option(gb.nom, id));
-  sel.add(new Option('Mixte 25 min (séance fixe)', 'fixe'));
-  if (localStorage.getItem(CLE.seance)) sel.add(new Option('Ma séance (fichier JSON)', 'fichier'));
+  const groupe = (titre) => { const g = document.createElement('optgroup'); g.label = titre; sel.appendChild(g); return g; };
+  const g1 = groupe('Intervalles courts');
+  for (const id of ['40-20', 'tabata']) g1.appendChild(new Option(GABARITS[id].nom, id));
+  const g2 = groupe('Séances types');
+  for (const t of TYPES) g2.appendChild(new Option(GABARITS[t.id].nom, t.id));
+  const g3 = groupe('À ta façon');
+  g3.appendChild(new Option('Personnaliser…', 'perso'));
+  if (localStorage.getItem(CLE.seance)) g3.appendChild(new Option('Ma séance (fichier JSON)', 'fichier'));
   if (![...sel.options].some((o) => o.value === choix.gabarit)) choix.gabarit = '40-20';
   sel.value = choix.gabarit;
+  // Personnaliser
+  const remplir = (id, valeurs, texteDe) => {
+    const el = $(id);
+    el.innerHTML = '';
+    for (const v of valeurs) el.add(new Option(texteDe(v), v));
+  };
+  remplir('perso-effort', PERSO_EFFORTS, dureeCourte);
+  remplir('perso-recup', PERSO_RECUPS, dureeCourte);
+  remplir('perso-nivEffort', Object.keys(NIVEAUX), (v) => NIVEAUX[v]);
+  remplir('perso-nivRecup', Object.keys(APPAREIL.recups), (v) => NIVEAUX[v]);
+  // Surprends-moi : temps disponible, échauffement et retour au calme compris
+  remplir('duree-surprise', DUREES_SURPRISE, (m) => `en ${m} min`);
+}
+
+// Construit le JSON de la séance choisie.
+function jsonChoisi() {
+  const cadre = { echauf: choix.echauf ? ECHAUFFEMENT : 0, calme: choix.calme ? RETOUR_CALME : 0 };
+  if (choix.surprise) {
+    const json = fabriquerSurprise(choix.surprise.minutes, choix.surprise.graine, cadre.echauf, cadre.calme);
+    if (!json) throw new Error('Aucune séance ne tient dans ce temps.');
+    return json;
+  }
+  if (choix.type === 'cardio') return seanceComplete(fabriquerCardio(choix.dureeCardio * 60), cadre);
+  if (choix.gabarit === 'fichier') return JSON.parse(localStorage.getItem(CLE.seance));
+  if (choix.gabarit === 'perso') {
+    const p = choix.perso;
+    return seanceComplete(fabriquerIntervalles(p, `Personnalisée · ${texteIntervalles(p)}`), cadre);
+  }
+  const gb = GABARITS[choix.gabarit];
+  const piece = gb.fabriquer(dureeChoisie() * 60, 0);
+  if (!piece) throw new Error('Durée non disponible pour cette séance.');
+  return seanceComplete(piece, cadre);
+}
+
+function majChoixSeance() {
+  const cardio = choix.type === 'cardio';
+  for (const b of $('onglets').children) b.classList.toggle('choisi', b.dataset.type === choix.type);
+  $('ligne-seance').classList.toggle('cache', cardio);
+  $('bloc-surprise').classList.toggle('cache', cardio);
+  // durées
+  const l = dureesOffertes();
   const seg = $('choix-duree');
   seg.innerHTML = '';
-  for (const m of DUREES) {
+  for (const m of l) {
     const b = document.createElement('button');
     b.textContent = `${m} min`;
-    b.dataset.min = m;
+    b.classList.toggle('choisi', !choix.surprise && m === dureeChoisie());
     b.addEventListener('click', () => {
-      choix.duree = m;
-      choix.graine = 0;
-      localStorage.setItem(CLE.duree, m);
+      if (cardio) choix.dureeCardio = m; else choix.durees[choix.gabarit] = m;
+      choix.surprise = null;
+      memoriserChoix();
       majChoixSeance();
     });
     seg.appendChild(b);
   }
-}
-
-async function majChoixSeance() {
-  const ajustable = Boolean(GABARITS[choix.gabarit]);
-  for (const b of $('choix-duree').children) {
-    b.disabled = !ajustable;
-    b.classList.toggle('choisi', ajustable && Number(b.dataset.min) === choix.duree);
+  $('ligne-duree').classList.toggle('cache', !l.length);
+  // Personnaliser
+  const perso = !cardio && choix.gabarit === 'perso' && !choix.surprise;
+  $('perso').classList.toggle('cache', !perso);
+  if (perso) {
+    $('perso-n').textContent = String(choix.perso.n);
+    for (const k of ['effort', 'recup', 'nivEffort', 'nivRecup']) $(`perso-${k}`).value = String(choix.perso[k]);
   }
+  // échauffement et retour au calme
+  for (const [id, on] of [['choix-echauf', choix.echauf], ['choix-calme', choix.calme]]) {
+    for (const b of $(id).children) b.classList.toggle('choisi', (b.dataset.v === '1') === on);
+  }
+  $('duree-surprise').value = String(choix.dureeSurprise);
+
   $('seance-erreur').classList.add('cache');
   try {
-    let json;
-    if (ajustable) json = GABARITS[choix.gabarit].fabriquer(choix.duree, choix.graine);
-    else if (choix.gabarit === 'fichier') json = JSON.parse(localStorage.getItem(CLE.seance));
-    else {
-      const r = await fetch(SEANCE_FIXE, { cache: 'no-cache' });
-      if (!r.ok) throw new Error(`${SEANCE_FIXE} introuvable (${r.status})`);
-      json = await r.json();
-    }
-    etat.seance = preparerSeance(json);
+    etat.seance = preparerSeance(jsonChoisi());
     afficherSeance();
   } catch (e) {
     etat.seance = null;
     $('commencer').disabled = true;
     $('seance-nom').textContent = 'Séance indisponible';
     $('seance-info').textContent = '';
-    erreurSeance(location.protocol === 'file:'
-      ? 'La page doit être servie par un serveur web (GitHub Pages, ou « python3 -m http.server »).'
-      : e.message);
+    erreurSeance(e.message);
   }
+}
+
+// Titre de la séance ; « N × (effort / récup) » avec l'effort en rouge et la récupération en bleu.
+function titreSeance(s) {
+  const el = $('seance-nom');
+  const t = s.source.titre;
+  if (!t) { el.textContent = s.nom; return; }
+  el.textContent = '';
+  const span = (txt, cls) => { const e = document.createElement('span'); e.className = cls; e.textContent = txt; return e; };
+  el.append(`${t.avant || ''}${t.n} × (`, span(t.effort, 'rouge'), ' / ', span(t.recup, 'bleu'), ')');
 }
 
 function afficherSeance() {
   const s = etat.seance;
   if (!s) return;
-  const surprise = etat.masque && choix.graine !== 0;
-  $('seance-nom').textContent = surprise ? `Séance surprise · ${choix.duree} min` : s.nom;
+  const surprise = Boolean(choix.surprise);
+  if (etat.masque && surprise) $('seance-nom').textContent = `Séance surprise · ${choix.surprise.minutes} min`;
+  else {
+    titreSeance(s);
+    if (surprise) $('seance-nom').prepend('🎲 ');
+  }
+  const cadre = choix.echauf || choix.calme ? ' avec ' + [choix.echauf && 'échauffement', choix.calme && 'retour au calme'].filter(Boolean).join(' et ') : '';
+  const auto = choix.gabarit === 'fichier' && !surprise && choix.type !== 'cardio';
   $('seance-info').textContent = etat.masque
-    ? `${fmt(s.total)} · Programme masqué : chaque étape se découvre en route.`
-    : `${fmt(s.total)} · ${s.type === 'cardio' ? 'Cardio long' : 'Intervalles'}${s.description ? ' — ' + s.description : ''}`;
+    ? `Total ${fmt(s.total)} · Programme masqué : chaque étape se découvre en route.`
+    : `Total ${fmt(s.total)}${auto ? '' : cadre}${s.description ? ' · ' + s.description : ''}`;
   $('commencer').disabled = false;
   const c = $('apercu');
   c.classList.toggle('cache', etat.masque);
   if (etat.masque) return;
   // aperçu du profil d'intensité
   const r = c.getBoundingClientRect();
+  if (!r.width) return;
   const dpr = window.devicePixelRatio || 1;
   c.width = Math.round(r.width * dpr);
   c.height = Math.round(r.height * dpr);
@@ -466,7 +581,7 @@ function afficherSeance() {
   for (const seg of s.segs) {
     const x0 = (seg.debut / s.total) * r.width;
     const w = Math.max(1, (seg.duree / s.total) * r.width - (seg.duree > 15 ? 1 : 0));
-    const h = (seg.effort / 10) * r.height;
+    const h = ((seg.libre ? 5 : seg.effort) / 10) * r.height;
     x.fillStyle = COULEURS[seg.intensite];
     x.fillRect(x0, r.height - h, w, h);
   }
@@ -478,11 +593,7 @@ function erreurSeance(msg) {
 }
 
 function surprendsMoi() {
-  const ids = Object.keys(GABARITS);
-  choix.gabarit = ids[Math.floor(Math.random() * ids.length)];
-  choix.graine = 1 + Math.floor(Math.random() * 1e9);
-  $('choix-gabarit').value = choix.gabarit;
-  localStorage.setItem(CLE.gabarit, choix.gabarit);
+  choix.surprise = { graine: 1 + Math.floor(Math.random() * 1e9), minutes: choix.dureeSurprise };
   majChoixSeance();
 }
 
@@ -589,12 +700,39 @@ $('entrainement').addEventListener('contextmenu', (e) => e.preventDefault());
    ============================================================ */
 $('commencer').addEventListener('click', demarrer);
 $('surprise').addEventListener('click', surprendsMoi);
+$('duree-surprise').addEventListener('change', (e) => {
+  choix.dureeSurprise = Number(e.target.value);
+  memoriserChoix();
+  if (choix.surprise) surprendsMoi();
+});
 $('choix-gabarit').addEventListener('change', (e) => {
   choix.gabarit = e.target.value;
-  choix.graine = 0;
-  localStorage.setItem(CLE.gabarit, choix.gabarit);
+  choix.surprise = null;
+  memoriserChoix();
   majChoixSeance();
 });
+for (const b of $('onglets').children) {
+  b.addEventListener('click', () => {
+    choix.type = b.dataset.type;
+    choix.surprise = null;
+    memoriserChoix();
+    majChoixSeance();
+  });
+}
+for (const [id, cle] of [['choix-echauf', 'echauf'], ['choix-calme', 'calme']]) {
+  for (const b of $(id).children) {
+    b.addEventListener('click', () => {
+      choix[cle] = b.dataset.v === '1';
+      memoriserChoix();
+      majChoixSeance();
+    });
+  }
+}
+const majPerso = (modif) => { Object.assign(choix.perso, modif); memoriserChoix(); majChoixSeance(); };
+$('perso-moins').addEventListener('click', () => majPerso({ n: Math.max(2, choix.perso.n - 1) }));
+$('perso-plus').addEventListener('click', () => majPerso({ n: Math.min(30, choix.perso.n + 1) }));
+for (const k of ['effort', 'recup']) $(`perso-${k}`).addEventListener('change', (e) => majPerso({ [k]: Number(e.target.value) }));
+for (const k of ['nivEffort', 'nivRecup']) $(`perso-${k}`).addEventListener('change', (e) => majPerso({ [k]: e.target.value }));
 // Les boutons de pause ignorent les touchers reçus juste après l'apparition du menu.
 const siActif = (f) => () => { if (!etat.attenteRelache && performance.now() >= etat.boutonsActifsA) f(); };
 $('btn-reprendre').addEventListener('click', siActif(reprendre));
@@ -665,8 +803,8 @@ $('fichier-json').addEventListener('change', async (e) => {
     const json = JSON.parse(await f.text());
     preparerSeance(json); // valide avant de mémoriser
     localStorage.setItem(CLE.seance, JSON.stringify(json));
-    choix.gabarit = 'fichier';
-    localStorage.setItem(CLE.gabarit, 'fichier');
+    Object.assign(choix, { type: 'intervalles', gabarit: 'fichier', surprise: null });
+    memoriserChoix();
     remplirChoixSeance();
     majChoixSeance();
   } catch (err) {

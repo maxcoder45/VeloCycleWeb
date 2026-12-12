@@ -30,6 +30,22 @@ function intensite(seg) {
 }
 const estEffort = (s) => s.intensite === 'effort' || s.intensite === 'sprint';
 
+// Niveaux d'intensité affichés : Facile (effort 1-4), Soutenu (5-6), Difficile (7-8), Max (9-10).
+const NIVEAUX = { facile: 'Facile', soutenu: 'Soutenu', difficile: 'Difficile', max: 'Max' };
+const niveauDe = (effort) => (effort <= 4 ? 'facile' : effort <= 6 ? 'soutenu' : effort <= 8 ? 'difficile' : 'max');
+
+// Durée lisible : « 30 s », « 1 min », « 2 min 30 » ; et parlée : « 30 secondes », « 1 minute 30 ».
+function dureeCourte(sec) {
+  if (sec < 60) return `${sec} s`;
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return s ? `${m} min ${String(s).padStart(2, '0')}` : `${m} min`;
+}
+function dureeParlee(sec) {
+  if (sec < 60) return `${sec} secondes`;
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m} minute${m > 1 ? 's' : ''}${s ? ` ${s}` : ''}`;
+}
+
 /* ============================================================
    Séance : lecture du JSON
    Chaque élément de premier niveau de « segments » forme un bloc :
@@ -55,6 +71,7 @@ function normaliserSegment(s) {
     position: normaliser(s.position) === 'debout' ? 'debout' : 'assis',
     zone: s.zone ?? null,
     message: String(s.message || ''),
+    libre: Boolean(s.libre), // cardio : pas de consigne d'effort, de résistance ni de cadence
     intensite: s.intensite,
   };
   seg.intensite = intensite(seg);
@@ -62,11 +79,15 @@ function normaliserSegment(s) {
 }
 
 // Déplie récursivement un groupe ; « pos » = rang du segment dans un tour du groupe.
+// Un segment peut porter « pair » : des valeurs qui remplacent les siennes aux répétitions paires
+// (ex. { "position": "debout" } pour alterner assis et debout).
 function deplier(liste, sortie) {
   for (const item of liste) {
     if (item && Array.isArray(item.segments)) {
       const n = Math.max(1, Math.floor(Number(item.repeter) || 1));
-      for (let k = 0; k < n; k++) deplier(item.segments, sortie);
+      for (let k = 0; k < n; k++) {
+        deplier(item.segments.map((s) => (k % 2 === 1 && s && s.pair ? { ...s, ...s.pair } : s)), sortie);
+      }
     } else if (item) {
       sortie.push(normaliserSegment(item));
     }
@@ -101,9 +122,11 @@ function preparerSeance(json) {
     const tour = segs.slice(premier, premier + parTour);
     blocs.push({
       premier, dernier: segs.length - 1, n, repete: n > 1, tete,
-      nom: n > 1
+      // un groupe peut donner son nom (« Effort · 5 × (3 min / 3 min) ») et sa version parlée
+      nom: groupe && item.nom ? String(item.nom) : n > 1
         ? `${tete.nom} · ${n} × ${tour.map((s) => s.duree).join('/')}`
         : tete.nom,
+      nomParle: groupe && item.nomParle ? String(item.nomParle) : '',
     });
   });
   if (!segs.length) throw new Error('La séance ne contient aucun segment.');
@@ -165,15 +188,22 @@ const PHRASES = {
   premier: ['Première étape :', 'On démarre avec :', 'Pour débuter :'],
   prochaine: ['Prochaine étape :', 'Ensuite :', "Ce qui s'en vient :", 'Prépare-toi pour la suite :'],
   motGo: ['Go !', "C'est parti !", 'Allez, on y va !', 'Envoye !', 'Vas-y !'],
+  motSprint: ['On accélère maintenant, à fond !', 'Sprint, cent pour cent !', 'Go, à fond !'],
   motDoux: ['On y va.', 'À toi de jouer.', 'Trouve ton rythme.'],
-  motRecup: ['Récupère.', 'On relâche.', 'Respire, on récupère.', 'Relâche un peu.'],
+  motRecup: ['Récupère.', 'On relâche.', 'Respire, on récupère.', 'Relâche un peu.', 'Coupe les gaz, garde un peu de résistance.'],
+  derniere15: ['Dernières 15 secondes, vide le réservoir !', 'Encore 15 secondes, donne tout !'],
+  deboutFin: ['Dernière minute, debout !', 'Debout pour la dernière minute, hanches au-dessus de la selle !'],
+  debout: ['Debout !', 'Debout sur les pédales !'],
+  assis: ['Assieds-toi en douceur, garde le rythme.', 'Assis, en douceur.'],
   finBloc: ['Bloc terminé, bravo !', 'Beau bloc !', 'Bien joué, ce bloc-là est fait.', 'Excellent, bloc complété !'],
   dernierRep: ['Dernier !', 'Le dernier, donne tout !', 'Dernière répétition !', 'Dernier effort du bloc !'],
   dernier: ['Dernier intervalle, donne tout ce qui te reste !', "C'est le dernier, vas-y à fond !", 'Dernier effort de la séance, tout ce qui reste !'],
   reprise: ['On repart.', "C'est reparti.", 'On reprend.', 'Allez, on continue.'],
-  mi: ['On est à mi-chemin ! Continue comme ça.', 'La moitié est faite, lâche pas !', 'Mi-parcours, tu fais une belle job.'],
-  fin: ["Bravo ! Séance terminée. Prends le temps de t'étirer.", 'Et voilà, séance complétée ! Bravo.', 'Terminé ! Belle séance, pense à boire et à t\'étirer.'],
-  general: ['Vérifie ta posture : épaules basses, dos long.', "Pense à t'hydrater.", 'Belle job, continue comme ça.'],
+  mi: ['On est à mi-chemin ! Continue comme ça.', 'La moitié est faite, lâche pas !', 'Mi-parcours, tu fais une belle job.', 'Moitié faite ! Garde ton attention sur ton souffle.'],
+  fin: ["Bravo ! Séance terminée. Prends le temps de t'étirer.", 'Et voilà, séance complétée ! Bravo.', 'Terminé ! Belle séance, pense à boire et à t\'étirer.', "Beau travail aujourd'hui, bravo pour ton effort !",
+        "Séance terminée ! Attends l'arrêt complet des pédales avant de descendre."],
+  general: ['Vérifie ta posture : épaules basses, dos long.', "Pense à t'hydrater.", 'Belle job, continue comme ça.',
+    'Inspire par le nez, expire fort par la bouche.', 'Détends la mâchoire, relâche le front.'],
 };
 
 const recents = new Map();

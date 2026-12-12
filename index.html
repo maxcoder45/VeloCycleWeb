@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d1322">
 <title>Vélo coach</title>
-<link rel="stylesheet" href="style.css?v=2.2.1-2">
+<link rel="stylesheet" href="style.css?v=2.3">
 </head>
 <body>
 
@@ -15,25 +15,62 @@
     <div class="colonne">
       <h1>Vélo coach</h1>
       <div class="carte">
+        <div class="onglets" id="onglets">
+          <button data-type="intervalles">Intervalles</button>
+          <button data-type="cardio">Cardio</button>
+        </div>
         <div class="ligne-choix">
-          <label>Séance
+          <label id="ligne-seance">Séance
             <select id="choix-gabarit"></select>
           </label>
-          <div class="choix-duree">
+          <div class="choix-duree" id="ligne-duree">
             <span class="petit">Durée</span>
             <div class="segmente" id="choix-duree"></div>
+          </div>
+        </div>
+        <div id="perso" class="perso cache">
+          <div class="perso-ligne">
+            <span class="perso-titre">Répétitions</span>
+            <div class="pas">
+              <button id="perso-moins" class="secondaire">−</button>
+              <b id="perso-n">6</b>
+              <button id="perso-plus" class="secondaire">+</button>
+            </div>
+          </div>
+          <div class="perso-ligne">
+            <span class="perso-titre rouge">Effort</span>
+            <select id="perso-effort"></select>
+            <select id="perso-nivEffort"></select>
+          </div>
+          <div class="perso-ligne">
+            <span class="perso-titre bleu">Récup</span>
+            <select id="perso-recup"></select>
+            <select id="perso-nivRecup"></select>
           </div>
         </div>
         <h2 id="seance-nom">Chargement…</h2>
         <p id="seance-info" class="petit"></p>
         <canvas id="apercu"></canvas>
         <p id="seance-erreur" class="erreur cache"></p>
+        <div class="ligne-cadre">
+          <div class="choix-duree">
+            <span class="petit">Échauffement</span>
+            <div class="segmente" id="choix-echauf"><button data-v="1">10 min</button><button data-v="0">0</button></div>
+          </div>
+          <div class="choix-duree">
+            <span class="petit">Retour au calme</span>
+            <div class="segmente" id="choix-calme"><button data-v="1">5 min</button><button data-v="0">0</button></div>
+          </div>
+        </div>
         <div class="options">
           <label class="case"><input type="checkbox" id="sans-voix"> Sans voix (bips seulement)</label>
           <label class="case"><input type="checkbox" id="masque"> Programme masqué</label>
         </div>
         <div class="ligne-boutons">
-          <button id="surprise" class="secondaire">🎲 Surprends-moi</button>
+          <div class="surprise" id="bloc-surprise">
+            <button id="surprise" class="secondaire">🎲 Surprends-moi</button>
+            <select id="duree-surprise" aria-label="Temps disponible"></select>
+          </div>
           <button id="commencer" class="principal" disabled>Commencer</button>
         </div>
       </div>
@@ -89,16 +126,16 @@
       </div>
     </div>
     <div class="bloc">
-      <div class="etiquette">Cadence</div>
+      <div class="etiquette consigne">Cadence</div>
       <div class="gros" id="cadence">–</div>
-      <div class="etiquette">RPM</div>
+      <div class="etiquette consigne" id="unite">RPM</div>
     </div>
     <div class="bloc">
       <div class="moyen" id="terrain">–</div>
       <div class="etiquette" id="posture">–</div>
     </div>
     <div class="bloc bloc-barre">
-      <div class="etiquette">Effort <b id="effort-val">–</b>/10</div>
+      <div class="etiquette">Effort <b id="effort-val">–</b>/10 · <span id="niveau-val"></span></div>
       <div class="barre" id="barre-effort"></div>
     </div>
     <div class="bloc bloc-barre">
@@ -160,9 +197,9 @@
 
 <div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
 
-<script src="moteur.js?v=2.2.1-2"></script>
-<script src="velo.js?v=2.2.1-2"></script>
-<script src="gabarits.js?v=2.2.1-2"></script>
-<script src="app.js?v=2.2.1-2"></script>
+<script src="moteur.js?v=2.3"></script>
+<script src="velo.js?v=2.3"></script>
+<script src="gabarits.js?v=2.3"></script>
+<script src="app.js?v=2.3"></script>
 </body>
 </html>
