@@ -174,7 +174,8 @@ const VELO = {
 };
 // Prises sur le guidon de route (vue de côté) : choisies par l'animation, sans valeur de consigne.
 const PRISES = { centre: [52, -70], cocottes: [61, -72], bas: [59, -52] };
-const L = { cuisse: 52, tibia: 54, bras: 31, avantBras: 30, tronc: 50, manivelle: 17 };
+// tibia : du genou à la cheville (le pied ajoute la distance jusqu'à la pédale)
+const L = { cuisse: 52, tibia: 47, bras: 31, avantBras: 30, tronc: 50, manivelle: 17 };
 const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
 
 function poseCible(s) {
@@ -204,6 +205,7 @@ const anim = {
 
 function majAnim(dt, enCours) {
   anim.t += dt;
+  anim.dt = dt;
   const c = anim.cible;
   if (!c) return;
   if (enCours) {
@@ -252,6 +254,28 @@ function trait(pts, largeur, couleur) {
   g.strokeStyle = couleur;
   g.stroke();
 }
+// Forme galbée le long d'un membre, de a vers b. profil : [[t, côté +, côté −], …] ; le côté +
+// est à gauche du sens a→b (pour un membre qui descend vers l'avant : le dessous / l'arrière).
+function membre(a, b, profil, couleur) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+  const px = -dy / n, py = dx / n;
+  const pt = (t, d) => [a[0] + dx * t + px * d, a[1] + dy * t + py * d];
+  const cote1 = profil.map(([t, plus]) => pt(t, plus));
+  const cote2 = profil.map(([t, , moins]) => pt(t, -moins)).reverse();
+  contourLisse([...cote1, ...cote2], couleur);
+}
+// Remplit un contour fermé lissé (courbes passant par le milieu des côtés).
+function contourLisse(pts, couleur) {
+  const m = (i) => { const p1 = pts[i % pts.length], p2 = pts[(i + 1) % pts.length]; return [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2]; };
+  g.beginPath();
+  g.moveTo(...m(0));
+  for (let i = 1; i <= pts.length; i++) g.quadraticCurveTo(...pts[i % pts.length], ...m(i));
+  g.closePath();
+  g.fillStyle = couleur;
+  g.fill();
+}
+const eclaircir = (hex, f) => rgb(hexVersRgb(hex).map((v) => v + (255 - v) * f));
+
 function disque(p, r, couleur) {
   g.beginPath();
   g.arc(p[0], p[1], r, 0, Math.PI * 2);
@@ -317,23 +341,36 @@ function dessinerVelo() {
   disque([0, 0], 4.5, cadre);
 }
 
-function dessinerJambe(hanche, angle, proche) {
+function dessinerJambe(hanche, angle, proche, femme) {
   const f = proche ? 1 : 0.62;
   const cuissard = ombre(tenue.cuissard, f), peau = ombre(tenue.peau, f), soulier = ombre(tenue.souliers, f);
-  const pied = [L.manivelle * Math.cos(angle), L.manivelle * Math.sin(angle)];
-  const genou = ik(hanche[0], hanche[1], pied[0], pied[1], L.cuisse, L.tibia, -1);
-  // si la pédale est hors de portée, le pied s'arrête au bout du tibia
-  const vx = pied[0] - genou[0], vy = pied[1] - genou[1], n = Math.hypot(vx, vy) || 1;
+  const pedale = [L.manivelle * Math.cos(angle), L.manivelle * Math.sin(angle)];
+  // la plante du pied sur la pédale ; la cheville bouge : talon plus bas en poussée (avant), plus haut en tirant
+  const phi = 0.2 - 0.25 * Math.cos(angle);
+  const cf = Math.cos(phi), sf = Math.sin(phi);
+  const pied = (x, y) => [pedale[0] + x * cf - y * sf, pedale[1] + x * sf + y * cf];
+  const chevilleCible = pied(-10, -5);
+  const genou = ik(hanche[0], hanche[1], chevilleCible[0], chevilleCible[1], L.cuisse, L.tibia, -1);
+  // si la cheville est hors de portée, elle s'arrête au bout du tibia
+  const vx = chevilleCible[0] - genou[0], vy = chevilleCible[1] - genou[1], n = Math.hypot(vx, vy) || 1;
   const cheville = [genou[0] + (vx / n) * Math.min(n, L.tibia), genou[1] + (vy / n) * Math.min(n, L.tibia)];
+  const dec = [cheville[0] - chevilleCible[0], cheville[1] - chevilleCible[1]];
+  const piedR = (x, y) => { const q = pied(x, y); return [q[0] + dec[0], q[1] + dec[1]]; };
   // manivelle et pédale
   const metal = proche ? '#d5dce9' : '#6b7690';
-  trait([[0, 0], pied], 4.5, metal);
-  trait([[pied[0] - 6, pied[1]], [pied[0] + 6, pied[1]]], 3.5, metal);
-  // cuisse en cuissard, mollet nu, soulier
-  trait([hanche, genou], 13, cuissard);
-  trait([genou, cheville], 9.5, peau);
-  trait([genou, entre(genou, cheville, 0.12)], 10, cuissard); // bas du cuissard au genou
-  trait([[cheville[0] - 4, cheville[1] - 2], [cheville[0] + 10, cheville[1] + 1]], 7, soulier);
+  trait([[0, 0], pedale], 4.5, metal);
+  trait([[pedale[0] - 6, pedale[1] + 1], [pedale[0] + 6, pedale[1] + 1]], 3.5, metal);
+  // mollet galbé (côté arrière), puis cuisse galbée en cuissard (quadriceps dessus, ischios dessous)
+  const k = femme ? 0.94 : 1;
+  membre(genou, cheville, [[0, 4.6 * k, 4.4 * k], [0.3, 6 * k, 4 * k], [0.62, 4.4 * k, 3.2 * k], [1, 2.7, 2.7]], peau);
+  disque(genou, 4.6, peau);
+  // le cuissard s'arrête juste au-dessus du genou
+  membre(hanche, genou, femme
+    ? [[0, 8.2, 7.2], [0.35, 7.8, 8], [0.7, 6.3, 6.5], [0.88, 5.2, 5.3], [0.93, 4.6, 4.6]]
+    : [[0, 8, 7.4], [0.35, 7.6, 8.4], [0.7, 6.3, 6.9], [0.88, 5.4, 5.5], [0.93, 4.8, 4.8]], cuissard);
+  // soulier : la plante sur la pédale, le talon en arrière
+  contourLisse([piedR(-13, -3), piedR(-9, -6.5), piedR(-3, -5.5), piedR(4, -3.2), piedR(7.5, -0.8),
+    piedR(6, 1.6), piedR(-6, 1.8), piedR(-13.5, 1.2)], soulier);
 }
 
 function dessinerCycliste(angle) {
@@ -356,38 +393,89 @@ function dessinerCycliste(angle) {
 
   const femme = tenue.silhouette === 'femme';
   const nx = -uy, ny = ux; // perpendiculaire au tronc, côté poitrine
-  const rotTete = Math.atan2(uy, ux) + Math.PI / 2 - 0.35;
+  // la tête regarde devant (presque à l'horizontale), quelle que soit l'inclinaison du dos
+  const rotTete = 0.4 + 0.15 * (Math.atan2(uy, ux) + 0.75);
 
-  dessinerJambe(hanche, angle + Math.PI, false); // jambe éloignée
+  dessinerJambe(hanche, angle + Math.PI, false, femme); // jambe éloignée
   dessinerVelo();
-  // tronc : maillot ou camisole, avec le cuissard à la taille
-  trait([hanche, epaule], femme ? 16.5 : 18, maillot);
+  // tronc galbé (côté + : poitrine et ventre ; côté − : dos), taille plus fine pour la silhouette femme
+  membre(hanche, epaule, femme
+    ? [[0, 8, 8.4], [0.35, 6, 6.8], [0.6, 7.2, 7], [0.8, 8, 7.6], [0.95, 7, 7.8], [1.06, 3.5, 5]]
+    : [[0, 8.4, 8.6], [0.35, 8, 8], [0.7, 9, 9], [0.95, 8.4, 9.4], [1.06, 4, 5.5]], maillot);
   if (femme) {
-    // poitrine : léger galbe sur le devant du tronc
+    // poitrine : galbe sur le devant du tronc
     const c = entre(hanche, epaule, 0.76);
     g.beginPath();
     g.ellipse(c[0] + nx * 6.8, c[1] + ny * 6.8, 6.3, 5.2, Math.atan2(uy, ux), 0, Math.PI * 2);
     g.fillStyle = maillot;
     g.fill();
   }
-  disque(hanche, 9, tenue.cuissard);
+  // fessiers sur la selle
+  g.beginPath();
+  g.ellipse(hanche[0] - 2, hanche[1] + 0.5, femme ? 9.6 : 8.6, femme ? 8.4 : 7.8, -0.15, 0, Math.PI * 2);
+  g.fillStyle = tenue.cuissard;
+  g.fill();
   if (femme) dessinerQueueDeCheval(centreTete, rotTete);
-  // tête sans visage et casque aérodynamique
+  // tête, visage de profil (lunettes), casque aérodynamique
   disque(centreTete, 10, tenue.peau);
+  dessinerVisage(centreTete, rotTete);
   dessinerCasque(centreTete, rotTete);
-  dessinerJambe(hanche, angle, true); // jambe proche
+  dessinerJambe(hanche, angle, true, femme); // jambe proche
   const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, L.avantBras, 1);
-  if (femme) {
-    // camisole : bras nu jusqu'à l'épaule
-    trait([epaule, coude], 7.5, tenue.peau);
-    trait([coude, main], 6.8, tenue.peau);
-  } else {
-    // maillot : manche courte, avant-bras nu
-    trait([epaule, coude], 8.5, tenue.peau);
-    trait([epaule, entre(epaule, coude, 0.55)], 10, maillot);
-    trait([coude, main], 7.5, tenue.peau);
-  }
+  const kb = femme ? 0.9 : 1;
+  // bras galbé : épaule arrondie, biceps, avant-bras
+  membre(epaule, coude, [[0, 5.6 * kb, 5.6 * kb], [0.3, 5.4 * kb, 4.8 * kb], [1, 3.7 * kb, 3.7 * kb]], tenue.peau);
+  membre(coude, main, [[0, 3.7 * kb, 3.7 * kb], [0.3, 4.1 * kb, 3.7 * kb], [1, 2.8, 2.8]], tenue.peau);
+  if (!femme) membre(epaule, entre(epaule, coude, 0.55), [[0, 6.4, 6.4], [1, 5.6, 5.6]], maillot); // manche courte
   disque(main, 5, tenue.gants);
+}
+
+// Visage de profil : oreille, nez, bouche, lunettes de vélo enveloppantes ; cheveux à la nuque.
+function dessinerVisage(centre, rot) {
+  g.save();
+  g.translate(centre[0], centre[1]);
+  g.rotate(rot - 0.25); // même repère que le casque : +x vers l'avant
+  const peauOmbre = ombre(tenue.peau, 0.8);
+  // cheveux à la nuque
+  g.beginPath();
+  g.ellipse(-8.6, 2.6, 2.8, 2.6, 0.3, 0, Math.PI * 2);
+  g.fillStyle = tenue.cheveux;
+  g.fill();
+  // oreille
+  g.beginPath();
+  g.ellipse(-0.8, 4.6, 2.1, 2.8, 0.15, 0, Math.PI * 2);
+  g.fillStyle = peauOmbre;
+  g.fill();
+  g.beginPath();
+  g.arc(-0.5, 4.6, 1, -1.2, 1.4);
+  g.lineWidth = 0.7;
+  g.strokeStyle = ombre(tenue.peau, 0.62);
+  g.stroke();
+  // nez
+  g.beginPath();
+  g.moveTo(9.5, 1.6);
+  g.quadraticCurveTo(11.4, 3.4, 11.7, 4.6);
+  g.quadraticCurveTo(10.6, 5.6, 8.7, 5.6);
+  g.closePath();
+  g.fillStyle = tenue.peau;
+  g.fill();
+  // bouche
+  trait([[6.6, 7.4], [7.7, 7.1]], 0.8, ombre(tenue.peau, 0.55));
+  // branche et verres des lunettes
+  trait([[5.6, 2.6], [-0.5, 3.2]], 1.1, '#1b1f2a');
+  g.beginPath();
+  g.moveTo(5.2, 1.6);
+  g.lineTo(10.4, 1.8);
+  g.quadraticCurveTo(10.6, 3.4, 9.8, 4.1);
+  g.quadraticCurveTo(7.6, 4.6, 5.6, 3.8);
+  g.closePath();
+  const verre = g.createLinearGradient(5, 1.5, 10.5, 4.2);
+  verre.addColorStop(0, '#1d2638');
+  verre.addColorStop(1, '#35507a');
+  g.fillStyle = verre;
+  g.fill();
+  trait([[6.4, 2.5], [9.6, 2.6]], 0.6, 'rgba(160,215,255,.65)'); // reflet
+  g.restore();
 }
 
 // Casque aérodynamique : coque en goutte d'eau, pointe vers l'arrière, aérations, visière et sangle.
@@ -422,39 +510,101 @@ function dessinerCasque(centre, rot) {
   }
   // visière courte
   g.beginPath();
-  g.moveTo(9, -1.5);
-  g.quadraticCurveTo(14.5, -2.5, 15.5, 1.5);
-  g.lineWidth = 2.2;
-  g.strokeStyle = '#1b1f2a';
+  g.moveTo(9.5, 0.2);
+  g.quadraticCurveTo(12.5, -0.4, 13.4, 1.4);
+  g.lineWidth = 1.6;
+  g.strokeStyle = ombre(tenue.casque, 0.45);
   g.stroke();
   g.restore();
 }
 
-// Queue de cheval : sort sous l'arrière du casque et se balance avec le pédalage.
-function dessinerQueueDeCheval(centre, rot) {
-  const p = anim.pose;
-  const cr = Math.cos(rot), sr = Math.sin(rot);
-  const monde = (x, y) => [centre[0] + x * cr - y * sr, centre[1] + x * sr + y * cr];
-  const base = monde(-12, 4);
-  // balancement : suit le coup de pédale, plus ample debout et quand la cadence monte
-  const ampl = 0.12 + 0.18 * p.debout + 0.1 * borner((anim.rpm - 60) / 60, 0, 1);
-  const bal = Math.sin(anim.angle * 2) * ampl + Math.sin(anim.t * 1.7) * 0.04;
-  const dir = Math.PI * 0.9 + bal; // vers l'arrière et un peu vers le bas
-  const lg = 19;
-  const milieu = [base[0] + Math.cos(dir - 0.25) * lg * 0.5, base[1] + Math.sin(dir - 0.25) * lg * 0.5];
-  const bout = [base[0] + Math.cos(dir) * lg, base[1] + Math.sin(dir) * lg + 3];
-  for (const [l, f] of [[7, 0], [5.5, 0.35], [3.5, 0.65], [1.8, 0.85]]) {
-    g.beginPath();
-    g.moveTo(...entre(base, milieu, f));
-    g.quadraticCurveTo(...milieu, ...entre(milieu, bout, f));
-    g.lineTo(...bout);
-    g.lineWidth = l;
-    g.strokeStyle = tenue.cheveux;
-    g.stroke();
+// Queue de cheval : une chaîne de points avec une petite physique (gravité, vent de la vitesse,
+// rebond au coup de pédale), dessinée en forme ondulée à deux tons, élastique et mèches libres.
+const queue = { pts: null, prec: null };
+function simulerQueue(q, base, dt, p) {
+  const N = 7, lg = 3.9;
+  if (!q.pts) {
+    q.pts = Array.from({ length: N }, (_, i) => [base[0] - i * lg, base[1] + i * 1.2]);
+    q.prec = q.pts.map((v) => [...v]);
   }
-  // nuque et élastique
-  disque(monde(-8, 4), 4.5, tenue.cheveux);
-  disque(base, 2.6, ombre(tenue.casque, 0.7));
+  dt = Math.min(dt, 1 / 30);
+  const vent = 380 + 4.5 * anim.rpm + 400 * p.sprint;        // la vitesse pousse les cheveux vers l'arrière
+  const rebond = Math.sin(anim.angle * 2) * (240 + 520 * p.debout + 420 * p.sprint); // coup de pédale
+  const ax = -vent, ay = 300 + rebond;
+  q.pts[0] = [...base];
+  for (let i = 1; i < N; i++) {
+    const v = q.pts[i], o = q.prec[i];
+    const nx = v[0] + (v[0] - o[0]) * 0.9 + ax * dt * dt;
+    const ny = v[1] + (v[1] - o[1]) * 0.9 + ay * dt * dt;
+    q.prec[i] = v;
+    q.pts[i] = [nx, ny];
+  }
+  for (let it = 0; it < 4; it++) {
+    for (let i = 1; i < N; i++) {
+      const a = q.pts[i - 1], b = q.pts[i];
+      const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+      const k = (d - lg) / d;
+      if (i === 1) { b[0] -= dx * k; b[1] -= dy * k; } else { a[0] += dx * k * 0.5; a[1] += dy * k * 0.5; b[0] -= dx * k * 0.5; b[1] -= dy * k * 0.5; }
+      // un peu de raideur : la mèche garde sa forme et ne plie pas d'un coup
+      if (i >= 2) {
+        const z = q.pts[i - 2];
+        const cx = a[0] + (a[0] - z[0]), cy = a[1] + (a[1] - z[1]);
+        b[0] += (cx - b[0]) * 0.12; b[1] += (cy - b[1]) * 0.12;
+      }
+    }
+    q.pts[0] = [...base];
+  }
+  return q.pts;
+}
+
+function dessinerQueueDeCheval(centre, rot) {
+  const r = rot - 0.25;
+  const cr = Math.cos(r), sr = Math.sin(r);
+  const monde = (x, y) => [centre[0] + x * cr - y * sr, centre[1] + x * sr + y * cr];
+  const base = monde(-13, 3.5);
+  let pts;
+  if (g === scene.getContext('2d')) pts = simulerQueue(queue, base, anim.dt || 1 / 60, anim.pose);
+  else { // aperçu figé : on laisse la mèche se poser
+    const q = { pts: null, prec: null };
+    for (let i = 0; i < 90; i++) pts = simulerQueue(q, base, 1 / 60, anim.pose);
+  }
+  // forme : épaisse près de l'élastique, renflée au milieu, effilée au bout
+  const larg = [3.4, 3.9, 4.2, 3.9, 3.2, 2.2, 0.6];
+  const gauche = [], droite = [];
+  pts.forEach((q, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+    const ond = Math.sin(i * 1.3 + anim.t * 2) * 0.5; // léger ondulé
+    gauche.push([q[0] - (dy / n) * (larg[i] + ond), q[1] + (dx / n) * (larg[i] + ond)]);
+    droite.push([q[0] + (dy / n) * (larg[i] - ond), q[1] - (dx / n) * (larg[i] - ond)]);
+  });
+  contourLisse([...gauche, ...droite.reverse()], tenue.cheveux);
+  // mèches plus claires et plus foncées le long de la queue
+  const ligne = (decal, l, couleur, de = 1) => {
+    g.beginPath();
+    pts.slice(de, -1).forEach((q, i) => {
+      const j = i + de, a = pts[j - 1], b = pts[j + 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+      const pt = [q[0] - (dy / n) * decal * larg[j] / 4, q[1] + (dx / n) * decal * larg[j] / 4];
+      if (i === 0) g.moveTo(...pt); else g.lineTo(...pt);
+    });
+    g.lineWidth = l;
+    g.strokeStyle = couleur;
+    g.stroke();
+  };
+  ligne(-1.6, 1, eclaircir(tenue.cheveux, 0.35));
+  ligne(0.4, 0.8, eclaircir(tenue.cheveux, 0.22), 2);
+  ligne(2, 0.9, ombre(tenue.cheveux, 0.7));
+  // mèches libres sur la nuque et élastique
+  g.beginPath();
+  g.moveTo(...monde(-10, 5));
+  g.quadraticCurveTo(...monde(-11, 9), ...monde(-9, 11));
+  g.moveTo(...monde(-7.5, 5.5));
+  g.quadraticCurveTo(...monde(-8, 8.5), ...monde(-6.4, 10));
+  g.lineWidth = 0.9;
+  g.strokeStyle = tenue.cheveux;
+  g.stroke();
+  disque(base, 2.4, ombre(tenue.casque, 0.7));
 }
 
 function dessinerScene(largeur, hauteur, avecDecor = true) {
@@ -490,19 +640,32 @@ function dessinerScene(largeur, hauteur, avecDecor = true) {
   g.lineJoin = 'round';
   if (avecDecor) {
     g.rotate((-anim.pose.pente * Math.PI) / 180); // la route et le vélo suivent la pente
-    // route
-    g.fillStyle = '#262e40';
-    g.fillRect(-3000, SOL, 6000, 140);
-    g.fillStyle = '#3a4560';
-    g.fillRect(-3000, SOL - 2, 6000, 4);
+    // route : le vélo roule dans sa voie ; bord lointain et ligne du centre derrière lui
+    const fond = SOL - 30, pres = SOL + 26;
+    g.fillStyle = '#1b2538';                       // accotement lointain
+    g.fillRect(-3000, fond - 10, 6000, 10);
+    g.fillStyle = '#262e40';                       // chaussée
+    g.fillRect(-3000, fond, 6000, pres - fond);
+    g.fillStyle = '#18202f';                       // bas-côté proche
+    g.fillRect(-3000, pres, 6000, 160);
+    g.fillStyle = 'rgba(220,226,238,.35)';         // lignes de rive
+    g.fillRect(-3000, fond + 1, 6000, 1.6);
+    g.fillRect(-3000, pres - 3, 6000, 2.2);
     const pas = 50, dec = anim.defil % pas;
-    g.fillStyle = 'rgba(220,226,238,.55)';
-    for (let x = -700 - dec; x < 700; x += pas) g.fillRect(x, SOL + 26, 24, 3);
-    // bornes au bord de la route
+    g.fillStyle = 'rgba(255,214,90,.6)';           // ligne du centre, pointillée
+    for (let x = -700 - dec; x < 700; x += pas) g.fillRect(x, SOL - 15, 24, 2.4);
+    // texture : petits éclats d'asphalte qui défilent
+    const pasT = 37, decT = anim.defil % pasT;
+    g.fillStyle = 'rgba(255,255,255,.06)';
+    for (let x = -740 - decT, k = 0; x < 740; x += pasT, k++) {
+      g.fillRect(x, SOL - 6 + ((k * 7) % 13), 2, 1.2);
+      g.fillRect(x + 17, SOL + 8 + ((k * 5) % 11), 2.5, 1.2);
+    }
+    // bornes de l'autre côté de la route
     const pasB = 150, decB = anim.defil % pasB;
     for (let x = -750 - decB; x < 750; x += pasB) {
-      trait([[x, SOL - 1], [x, SOL - 16]], 3, '#55617c');
-      trait([[x, SOL - 15], [x, SOL - 11]], 3, '#ff9230');
+      trait([[x, fond - 4], [x, fond - 16]], 2.6, '#55617c');
+      trait([[x, fond - 15], [x, fond - 11.5]], 2.6, '#ff9230');
     }
     // lignes de vitesse en sprint
     if (anim.pose.sprint > 0.02) {
