@@ -416,7 +416,7 @@ function dessinerCycliste(angle) {
   g.fillStyle = tenue.cuissard;
   g.fill();
   if (femme) dessinerQueueDeCheval(centreTete, rotTete);
-  // tête, visage de profil (lunettes), casque aérodynamique
+  // tête, cheveux à la nuque, casque aérodynamique
   disque(centreTete, 10, tenue.peau);
   dessinerVisage(centreTete, rotTete);
   dessinerCasque(centreTete, rotTete);
@@ -430,51 +430,15 @@ function dessinerCycliste(angle) {
   disque(main, 5, tenue.gants);
 }
 
-// Visage de profil : oreille, nez, bouche, lunettes de vélo enveloppantes ; cheveux à la nuque.
+// Tête sans visage (plus lisible à petite taille) ; cheveux à la nuque, sous le casque.
 function dessinerVisage(centre, rot) {
   g.save();
   g.translate(centre[0], centre[1]);
   g.rotate(rot - 0.25); // même repère que le casque : +x vers l'avant
-  const peauOmbre = ombre(tenue.peau, 0.8);
-  // cheveux à la nuque
   g.beginPath();
   g.ellipse(-8.6, 2.6, 2.8, 2.6, 0.3, 0, Math.PI * 2);
   g.fillStyle = tenue.cheveux;
   g.fill();
-  // oreille
-  g.beginPath();
-  g.ellipse(-0.8, 4.6, 2.1, 2.8, 0.15, 0, Math.PI * 2);
-  g.fillStyle = peauOmbre;
-  g.fill();
-  g.beginPath();
-  g.arc(-0.5, 4.6, 1, -1.2, 1.4);
-  g.lineWidth = 0.7;
-  g.strokeStyle = ombre(tenue.peau, 0.62);
-  g.stroke();
-  // nez
-  g.beginPath();
-  g.moveTo(9.5, 1.6);
-  g.quadraticCurveTo(11.4, 3.4, 11.7, 4.6);
-  g.quadraticCurveTo(10.6, 5.6, 8.7, 5.6);
-  g.closePath();
-  g.fillStyle = tenue.peau;
-  g.fill();
-  // bouche
-  trait([[6.6, 7.4], [7.7, 7.1]], 0.8, ombre(tenue.peau, 0.55));
-  // branche et verres des lunettes
-  trait([[5.6, 2.6], [-0.5, 3.2]], 1.1, '#1b1f2a');
-  g.beginPath();
-  g.moveTo(5.2, 1.6);
-  g.lineTo(10.4, 1.8);
-  g.quadraticCurveTo(10.6, 3.4, 9.8, 4.1);
-  g.quadraticCurveTo(7.6, 4.6, 5.6, 3.8);
-  g.closePath();
-  const verre = g.createLinearGradient(5, 1.5, 10.5, 4.2);
-  verre.addColorStop(0, '#1d2638');
-  verre.addColorStop(1, '#35507a');
-  g.fillStyle = verre;
-  g.fill();
-  trait([[6.4, 2.5], [9.6, 2.6]], 0.6, 'rgba(160,215,255,.65)'); // reflet
   g.restore();
 }
 
