@@ -299,9 +299,9 @@ function dessinerCycliste(angle) {
   trait([hanche, epaule], femme ? 16.5 : 18, maillot);
   if (femme) {
     // poitrine : léger galbe sur le devant du tronc
-    const c = entre(hanche, epaule, 0.64);
+    const c = entre(hanche, epaule, 0.76);
     g.beginPath();
-    g.ellipse(c[0] + nx * 6, c[1] + ny * 6, 5, 4, Math.atan2(uy, ux), 0, Math.PI * 2);
+    g.ellipse(c[0] + nx * 6.8, c[1] + ny * 6.8, 6.3, 5.2, Math.atan2(uy, ux), 0, Math.PI * 2);
     g.fillStyle = maillot;
     g.fill();
   }
