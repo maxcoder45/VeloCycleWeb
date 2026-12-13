@@ -1,5 +1,5 @@
 'use strict';
-/* Gabarits de séances (V2.3).
+/* Gabarits de séances (V2.8 : sans cadence ni position).
    Chaque gabarit fabrique le corps d'une séance au même format JSON que les fichiers chargés :
    des blocs, répétés ou non. emballer() ajoute l'échauffement (10 min ou 0) et le retour au calme
    (5 min ou 0). La durée choisie est celle du corps de la séance, sauf pour « Surprends-moi »
@@ -36,19 +36,15 @@ function echauffement(sec) {
   if (sec <= 0) return [];
   const prog = Math.max(30, Math.round((sec * 0.4) / 30) * 30);
   return [
-    { nom: 'Échauffement', duree: sec - prog, terrain: 'plat', effort: 3, resistance: 3, cadence: [80, 90],
-      position: 'assis', zone: 1, message: 'On commence doucement. Épaules relâchées, pédale en cercle.' },
-    { nom: 'Échauffement progressif', duree: prog, terrain: 'faux-plat', effort: 5, resistance: 4, cadence: [90, 100],
-      position: 'assis', zone: 2, message: 'Monte un peu la résistance, réveille les jambes.' },
+    { nom: 'Échauffement', duree: sec - prog, terrain: 'plat', effort: 3, resistance: 3, zone: 1 },
+    { nom: 'Échauffement progressif', duree: prog, terrain: 'faux-plat', effort: 5, resistance: 4, zone: 2 },
   ].filter((s) => s.duree > 0);
 }
 const retourCalme = (sec) => ({
-  nom: 'Retour au calme', duree: sec, terrain: 'plat', effort: 2, resistance: 2, cadence: [75, 85],
-  position: 'assis', zone: 1, message: 'Bravo ! On relâche, respire profondément.',
+  nom: 'Retour au calme', duree: sec, terrain: 'plat', effort: 2, resistance: 2, zone: 1,
 });
 const recupBlocs = (sec) => ({
-  nom: 'Récupération active', duree: sec, terrain: 'plat', effort: 2, resistance: 2, cadence: [80, 90],
-  position: 'assis', zone: 2, message: 'Prends une gorgée, relâche les épaules.',
+  nom: 'Récupération active', duree: sec, terrain: 'plat', effort: 2, resistance: 2, zone: 2,
 });
 
 // Échauffement + corps + retour au calme. « surplus » (s) allonge l'échauffement et le retour au calme.
@@ -64,9 +60,9 @@ function emballer(corps, echauf, calme, surplus = 0) {
 
 /* ---------- 40/20 (ou 30/30) ---------- */
 const STYLES_4020 = {
-  plat:    { libelle: 'plat',    seg: { nom: 'Effort',  terrain: 'plat',   effort: 8, resistance: 6, cadence: [95, 105],  position: 'assis',  zone: 4 } },
-  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 8, resistance: 8, cadence: [70, 80],   position: 'debout', zone: 4 } },
-  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 9, resistance: 5, cadence: [105, 115], position: 'assis',  zone: 5 } },
+  plat:    { libelle: 'plat',    seg: { nom: 'Effort',  terrain: 'plat',   effort: 8, resistance: 6,  zone: 4 } },
+  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 8, resistance: 8, zone: 4 } },
+  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 9, resistance: 5,  zone: 5 } },
 };
 
 // Répartit « sec » secondes en k blocs de p répétitions d'une minute, séparés par des récupérations
@@ -109,7 +105,7 @@ function fabriquer4020(sec, graine) {
       nomParle: `${seg.nom}, ${d.p} fois ${effort} secondes`,
       segments: [
         { ...seg, duree: effort },
-        { nom: 'Récupération', duree: recup, terrain: 'plat', effort: 2, resistance: 3, cadence: [75, 85], position: 'assis', zone: 2 },
+        { nom: 'Récupération', duree: recup, terrain: 'plat', effort: 2, resistance: 3, zone: 2 },
       ],
     });
     if (i < d.k - 1) { corps.push(recupBlocs(reposBase + resteRepos)); resteRepos = 0; }
@@ -123,9 +119,9 @@ function fabriquer4020(sec, graine) {
 
 /* ---------- Tabata : blocs de 8 × (20 s / 10 s) suivis d'une minute de récupération ---------- */
 const STYLES_TABATA = {
-  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 10, resistance: 5, cadence: [110, 120], position: 'assis',  zone: 5 } },
-  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 9,  resistance: 8, cadence: [75, 85],   position: 'debout', zone: 5 } },
-  force:   { libelle: 'force',   seg: { nom: 'Force',   terrain: 'montee', effort: 9,  resistance: 7, cadence: [85, 95],   position: 'assis',  zone: 5 } },
+  vitesse: { libelle: 'vitesse', seg: { nom: 'Vitesse', terrain: 'plat',   effort: 10, resistance: 5,  zone: 5 } },
+  cote:    { libelle: 'côte',    seg: { nom: 'Côte',    terrain: 'montee', effort: 9,  resistance: 8, zone: 5 } },
+  force:   { libelle: 'force',   seg: { nom: 'Force',   terrain: 'montee', effort: 9,  resistance: 7,  zone: 5 } },
 };
 
 function fabriquerTabata(sec, graine) {
@@ -144,7 +140,7 @@ function fabriquerTabata(sec, graine) {
       nomParle: `Tabata ${seg.nom.toLowerCase()}, 8 fois 20 secondes`,
       segments: [
         { ...seg, duree: 20 },
-        { nom: 'Repos', duree: 10, terrain: 'plat', effort: 2, resistance: seg.resistance, cadence: [70, 80], position: 'assis', zone: 4 },
+        { nom: 'Repos', duree: 10, terrain: 'plat', effort: 2, resistance: seg.resistance, zone: 4 },
       ],
     });
     corps.push(recupBlocs(60));
@@ -157,19 +153,13 @@ function fabriquerTabata(sec, graine) {
 }
 
 /* ---------- Intervalles « N × (effort / récupération) » : séances types et Personnaliser ----------
-   Position : efforts de moins d'une minute assis ; de 1 à 2 min 30, un assis, un debout ;
-   de 3 min et plus, assis puis la dernière minute debout ; récupération toujours assise.
-   (Le debout ne s'applique qu'aux niveaux Difficile et Max.) */
+   Ni cadence ni position : le cycliste choisit. Le relief sert de décor au partenaire. */
 function blocIntervalles({ n, effort, recup, nivEffort = 'difficile', nivRecup = 'facile' }) {
   const N = APPAREIL.niveaux[nivEffort] || APPAREIL.niveaux.difficile;
   const R = APPAREIL.recups[nivRecup] || APPAREIL.recups.facile;
-  const eff = { nom: 'Effort', ...N, position: 'assis' };
-  const rec = { nom: 'Récupération', ...R, position: 'assis', intensite: 'recup', duree: recup };
-  const fort = nivEffort === 'difficile' || nivEffort === 'max';
-  let segments;
-  if (fort && effort >= 180) segments = [{ ...eff, duree: effort - 60 }, { ...eff, ...APPAREIL.debout(eff), duree: 60 }, rec];
-  else if (fort && effort >= 60) segments = [{ ...eff, duree: effort, pair: APPAREIL.debout(eff) }, rec];
-  else segments = [{ ...eff, duree: effort }, rec];
+  const eff = { nom: 'Effort', ...N, duree: effort };
+  const rec = { nom: 'Récupération', ...R, intensite: 'recup', duree: recup };
+  const segments = [eff, rec];
   return {
     repeter: n,
     nom: `${n} × (${dureeCourte(effort)} / ${dureeCourte(recup)})`,
@@ -207,10 +197,9 @@ function fabriquerCardio(sec) {
   return {
     nom: `Cardio · ${sec / 60} min`,
     type: 'cardio',
-    description: "À ton rythme, sans consigne d'effort ni de cadence.",
+    description: "À ton rythme, sans consigne d'effort ni de résistance.",
     corps: [{
-      nom: 'Cardio', duree: sec, libre: true, terrain: 'plat', effort: 4, resistance: 4, cadence: [85, 95],
-      position: 'assis', message: 'À ton rythme. Trouve une allure que tu peux tenir longtemps.',
+      nom: 'Cardio', duree: sec, libre: true, terrain: 'plat', effort: 4, resistance: 4,
     }],
   };
 }

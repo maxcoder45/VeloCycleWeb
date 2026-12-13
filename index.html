@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d1322">
 <title>Vélo coach</title>
-<link rel="stylesheet" href="style.css?v=2.7.3">
+<link rel="stylesheet" href="style.css?v=2.8">
 </head>
 <body>
 
@@ -74,13 +74,12 @@
     </div>
     <div class="colonne">
       <div class="carte reglages">
-        <label>Voix de la coach
+        <label>Voix de l'annonceur (téléphone)
           <select id="choix-voix"></select>
         </label>
-        <label id="ligne-energie" class="cache">Encouragements
-          <select id="choix-energie"></select>
-        </label>
-        <button id="tester-voix" class="secondaire">Tester la voix</button>
+        <label class="case"><input type="checkbox" id="avec-partenaire" checked> Partenaire qui commente : <b id="nom-partenaire">Antoine</b></label>
+        <p class="petit">Le partenaire suit la silhouette : Antoine (homme) ou Sylvie (femme).</p>
+        <button id="tester-voix" class="secondaire">Tester les voix</button>
         <p id="avis-voix" class="petit"></p>
       </div>
       <div class="carte reglages" id="carte-cardio">
@@ -133,21 +132,11 @@
       </div>
     </div>
     <div class="bloc">
-      <div class="etiquette consigne">Cadence</div>
-      <div class="gros" id="cadence">–</div>
-      <div class="etiquette consigne" id="unite">RPM</div>
+      <div class="etiquette consigne">Résistance</div>
+      <div class="gros" id="resistance">–</div>
     </div>
     <div class="bloc">
       <div class="moyen" id="terrain">–</div>
-      <div class="etiquette" id="posture">–</div>
-    </div>
-    <div class="bloc bloc-barre">
-      <div class="etiquette">Effort <b id="effort-val">–</b>/10 · <span id="niveau-val"></span></div>
-      <div class="barre" id="barre-effort"></div>
-    </div>
-    <div class="bloc bloc-barre">
-      <div class="etiquette">Résistance <b id="resistance-val">–</b>/10</div>
-      <div class="barre barre-resistance" id="barre-resistance"></div>
     </div>
   </div>
 
@@ -190,6 +179,7 @@
       <p class="fin-stats"><span class="coeur">♥</span> Moyen <b id="pouls-moyen">–</b> · Max <b id="pouls-max">–</b></p>
       <svg id="graphique-pouls" viewBox="0 0 600 200" role="img" aria-label="Pouls moyen de chaque étape"></svg>
     </div>
+    <p id="fin-partenaire" class="petit cache"></p>
     <button id="btn-accueil" class="principal">Retour à l'accueil</button>
   </div>
 </section>
@@ -207,13 +197,13 @@
 
 <div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
 
-<script src="energie.js?v=2.7.3"></script>
-<script src="voix/manifeste.js?v=2.7.3"></script>
-<script src="moteur.js?v=2.7.3"></script>
-<script src="pieces.js?v=2.7.3"></script>
-<script src="velo.js?v=2.7.3"></script>
-<script src="gabarits.js?v=2.7.3"></script>
-<script src="cardio.js?v=2.7.3"></script>
-<script src="app.js?v=2.7.3"></script>
+<script src="partenaire.js?v=2.8"></script>
+<script src="voix/manifeste.js?v=2.8"></script>
+<script src="moteur.js?v=2.8"></script>
+<script src="pieces.js?v=2.8"></script>
+<script src="velo.js?v=2.8"></script>
+<script src="gabarits.js?v=2.8"></script>
+<script src="cardio.js?v=2.8"></script>
+<script src="app.js?v=2.8"></script>
 </body>
 </html>

@@ -1,108 +1,270 @@
 #!/usr/bin/env python3
-"""Crée les enregistrements des mots d'énergie de la coach avec edge-tts (voix neuronales de Microsoft).
+"""Enregistre les phrases du partenaire (Antoine et Sylvie) avec edge-tts, voix neuronales de Microsoft.
 
-Installation (une seule fois) :   python3 -m pip install edge-tts
+À installer une seule fois :
+    python3 -m pip install edge-tts
+    winget install ffmpeg            (Windows ; sur Mac : brew install ffmpeg)
+
 Utilisation, depuis la racine du dépôt :
-    python3 outils/generer_voix.py                     # Sylvie et Antoine (français du Canada)
-    python3 outils/generer_voix.py --voix sylvie       # une seule voix
-    python3 outils/generer_voix.py --refaire           # recrée aussi les fichiers déjà présents
+    python3 outils/generer_voix.py                    # essai d'écoute, confirmation, puis tout le reste
+    python3 outils/generer_voix.py --refaire CF17     # refait une phrase (par son code ou son texte)
+    python3 outils/generer_voix.py --tout             # refait tout
+    python3 outils/generer_voix.py --voix sylvie      # une seule voix
+    python3 outils/generer_voix.py --oui              # sans essai ni confirmation
 
-Les textes viennent de energie.js. Chaque fichier est nommé d'après son moment, son texte et sa voix
-(ex. voix/depart-allez-allez-sylvie.mp3), puis la liste est écrite dans voix/manifeste.js pour l'appli.
-Après avoir modifié energie.js, relancer le script : seuls les nouveaux textes sont créés, et les
-fichiers qui ne servent plus sont supprimés.
-
-Autres voix françaises possibles (à ajouter dans VOIX) : fr-CA-JeanNeural, fr-CA-ThierryNeural,
-fr-FR-DeniseNeural, fr-FR-HenriNeural, fr-FR-EloiseNeural.
+Les phrases viennent de partenaire.js. Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
+début et à la fin, basses inutiles retirées, compression douce de la voix, puis volume mis au même niveau
+pour toutes les phrases (mesure EBU R128) avec un limiteur qui empêche toute saturation. Le script écrit ensuite voix/manifeste.js (la liste pour l'appli), la page
+d'écoute voix/ecoute.html, et change le numéro ?v= du manifeste dans index.html.
+Après une modification de partenaire.js, relance le script : seules les phrases nouvelles ou modifiées
+sont enregistrées, et les fichiers devenus inutiles sont supprimés.
 """
 import argparse
 import asyncio
+import hashlib
+import html
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unicodedata
+import webbrowser
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 DOSSIER = RACINE / 'voix'
-VOIX = {'sylvie': 'fr-CA-SylvieNeural', 'antoine': 'fr-CA-AntoineNeural'}
-# Débit et hauteur par moment : plus vif pour les efforts, plus posé pour la récupération.
-REGLAGES = {
-    'depart':  ('+12%', '+4Hz'),
-    'sprint':  ('+18%', '+6Hz'),
-    'dernier': ('+12%', '+5Hz'),
-    'bravo':   ('+8%', '+4Hz'),
-    'tienbon': ('+10%', '+3Hz'),
-    'recup':   ('-5%', '+0Hz'),
-    'fin':     ('+5%', '+3Hz'),
+ESSAI = DOSSIER / 'essai'
+VOIX = {'antoine': 'fr-CA-AntoineNeural', 'sylvie': 'fr-CA-SylvieNeural'}
+NOMS = {'antoine': 'Antoine', 'sylvie': 'Sylvie'}
+CHAMP = {'antoine': 'a', 'sylvie': 's'}  # version accordée de la phrase, sinon « t »
+
+# Débit par moment : à peine plus vif pour les efforts, posé pour la récupération et les conseils.
+# Jamais plus de +10 % : au-delà, la voix devient moins naturelle. Hauteur inchangée.
+DEBITS = {
+    'departEffort': '+8%', 'sprint': '+10%', 'dernier': '+6%', 'finEffort': '+6%', 'finBloc': '+5%',
+    'avantBloc': '+3%', 'miBloc': '+3%', 'avantDernier': '+3%', 'longEffort': '+2%',
+    'recup': '-4%', 'conseil': '-2%',
 }
+# Moments pris pour l'essai d'écoute (une phrase de chacun, par voix).
+MOMENTS_ESSAI = ['departSeance', 'departEffort', 'cote', 'sprint', 'longEffort', 'dernier', 'finBloc', 'conseil']
+NOMS_MOMENTS = {
+    'departSeance': 'Départ de la séance', 'avantBloc': 'Avant un bloc', 'departEffort': "Départ d'un effort",
+    'cote': 'Côte', 'sprint': 'Sprint', 'platDescente': 'Plat et descente', 'longEffort': 'Pendant un long effort',
+    'finEffort': "Fin d'un long effort", 'miBloc': 'Mi-bloc', 'avantDernier': 'Avant-dernier',
+    'dernier': 'Dernier effort', 'finBloc': 'Fin de bloc', 'recup': 'Récupération', 'conseil': 'Conseils de forme',
+    'finSeance': 'Fin de séance',
+}
+# Nettoyage : silence coupé au début et à la fin, passe-haut léger, puis compression douce de la voix
+# (comme à la radio) : elle réduit l'écart entre les crêtes et le reste, pour que les voix aux crêtes
+# fortes (Antoine) atteignent le même volume que les autres sans écrêtage.
+FILTRE = ('silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.04,'
+          'areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.08,areverse,'
+          'highpass=f=70,acompressor=threshold=-24dB:ratio=3:attack=4:release=80:knee=4')
+CIBLE = -16.0   # volume visé (LUFS), le même pour toutes les phrases et les deux voix
+CRETE = 0.84    # crête maximale (≈ −1,5 dB)
+SORTIE = ['-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame', '-q:a', '3']
 
 
-def lire_energie():
-    texte = (RACINE / 'energie.js').read_text(encoding='utf-8')
+def lire_phrases():
+    texte = (RACINE / 'partenaire.js').read_text(encoding='utf-8')
     return json.loads(texte[texte.index('{'):texte.rindex('}') + 1])
 
 
-def nom_fichier(moment, texte, voix):
+def slug(texte):
     s = unicodedata.normalize('NFKD', texte).encode('ascii', 'ignore').decode().lower()
-    s = re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:40]
-    return f'{moment}-{s}-{voix}.mp3'
+    return re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:36]
 
 
-async def creer(texte, voix, debit, hauteur, chemin):
+def tous_les_clips(phrases):
+    clips = []
+    for cat, liste in phrases.items():
+        for e in liste:
+            for v in VOIX:
+                t = e.get(CHAMP[v]) or e['t']
+                clips.append({'c': cat, 'id': e['id'], 'v': v, 't': t, 'f': f"{e['id'].lower()}-{slug(t)}-{v}.mp3"})
+    return clips
+
+
+def ffmpeg(*args):
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostdin', '-y', *args], capture_output=True, text=True,
+                       encoding='utf-8', errors='replace')
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else 'ffmpeg a échoué')
+    return r.stderr
+
+
+def nettoyer(brut, sortie):
+    """Mesure le volume de la phrase (EBU R128), puis applique le gain exact pour atteindre la cible.
+    Un limiteur à anticipation retient les rares crêtes brèves au-dessus du maximum, sans écrêtage audible."""
+    mesure = ffmpeg('-i', str(brut), '-af', f'{FILTRE},loudnorm=print_format=json', '-f', 'null', '-')
+    try:
+        niveau = float(json.loads(mesure[mesure.rindex('{'):mesure.rindex('}') + 1])['input_i'])
+    except (ValueError, KeyError):
+        niveau = CIBLE  # phrase trop courte pour être mesurée : on la laisse telle quelle
+    gain = max(-12.0, min(18.0, CIBLE - niveau))
+    ffmpeg('-i', str(brut), '-af', f'{FILTRE},volume={gain:.2f}dB,alimiter=limit={CRETE}:attack=2:release=40:level=false',
+           *SORTIE, str(sortie))
+
+
+async def enregistrer(clip, dossier, limite):
     import edge_tts
-    await edge_tts.Communicate(texte, VOIX[voix], rate=debit, pitch=hauteur).save(str(chemin))
+    async with limite:
+        with tempfile.TemporaryDirectory() as tmp:
+            brut = Path(tmp) / 'brut.mp3'
+            for essai in range(3):
+                try:
+                    debit = DEBITS.get(clip['c'], '+0%')
+                    await edge_tts.Communicate(clip['t'], VOIX[clip['v']], rate=debit).save(str(brut))
+                    break
+                except Exception as e:  # réseau capricieux : on réessaie
+                    if essai == 2:
+                        raise SystemExit(f"Échec pour « {clip['t']} » ({clip['v']}) : {e}")
+                    await asyncio.sleep(2)
+            await asyncio.to_thread(nettoyer, brut, dossier / clip['f'])
 
 
-async def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--voix', default=','.join(VOIX), help='voix à créer, séparées par des virgules (défaut : toutes)')
-    p.add_argument('--refaire', action='store_true', help='recréer les fichiers déjà présents')
-    args = p.parse_args()
-    voix_choisies = [v.strip() for v in args.voix.split(',') if v.strip()]
-    for v in voix_choisies:
-        if v not in VOIX:
-            raise SystemExit(f'Voix inconnue : {v} (connues : {", ".join(VOIX)})')
+async def enregistrer_tout(clips, dossier):
+    dossier.mkdir(parents=True, exist_ok=True)
+    limite = asyncio.Semaphore(4)
+    fait = 0
 
+    async def un(c):
+        nonlocal fait
+        await enregistrer(c, dossier, limite)
+        fait += 1
+        print(f"  {fait}/{len(clips)}  {NOMS[c['v']]} : {c['t']}")
+    await asyncio.gather(*(un(c) for c in clips))
+
+
+def page_ecoute(clips, titre, chemin, prefixe=''):
+    """Page HTML : chaque phrase avec un lecteur par voix, rangées par moment."""
+    par_id = {}
+    for c in clips:
+        par_id.setdefault((c['c'], c['id']), {})[c['v']] = c
+    lignes, cat_prec = [], None
+    for (cat, ident), vs in par_id.items():
+        if cat != cat_prec:
+            lignes.append(f'<tr><th colspan="3">{html.escape(NOMS_MOMENTS.get(cat, cat))}</th></tr>')
+            cat_prec = cat
+        cellules = ''.join(
+            f'<td><div>{html.escape(vs[v]["t"])}</div><audio controls preload="none" src="{prefixe}{vs[v]["f"]}"></audio></td>'
+            if v in vs else '<td></td>' for v in VOIX)
+        lignes.append(f'<tr><td class="id">{ident}</td>{cellules}</tr>')
+    entetes = ''.join(f'<th>{NOMS[v]}</th>' for v in VOIX)
+    chemin.write_text(f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(titre)}</title>
+<style>
+body {{ font-family: system-ui, sans-serif; background: #0d1424; color: #e8edf7; margin: 2rem auto; max-width: 980px; padding: 0 1rem; }}
+table {{ border-collapse: collapse; width: 100%; }}
+th {{ text-align: left; padding: 1.2rem .4rem .4rem; color: #8fa0c2; }}
+td {{ padding: .5rem .4rem; border-top: 1px solid #22304d; vertical-align: top; }}
+td.id {{ color: #8fa0c2; width: 4rem; }}
+audio {{ width: 100%; height: 34px; margin-top: .3rem; }}
+</style></head><body>
+<h1>{html.escape(titre)}</h1>
+<p>Code de la phrase, puis la version d'Antoine et celle de Sylvie.
+Pour refaire une phrase : <code>python3 outils/generer_voix.py --refaire CODE</code></p>
+<table><tr><th></th>{entetes}</tr>{''.join(lignes)}</table>
+</body></html>
+""", encoding='utf-8')
+
+
+def demander(question):
+    try:
+        return input(question).strip().lower() in ('o', 'oui', 'y', 'yes')
+    except EOFError:
+        return False
+
+
+def verifier_outils():
     try:
         import edge_tts  # noqa: F401
     except ImportError:
         raise SystemExit('Module edge-tts introuvable pour ce Python. Installe-le avec le même Python :\n'
                          f'    "{sys.executable}" -m pip install edge-tts')
+    if not shutil.which('ffmpeg'):
+        raise SystemExit("ffmpeg est introuvable. Installe-le, puis ouvre un nouveau terminal :\n"
+                         "    Windows : winget install ffmpeg\n    Mac : brew install ffmpeg\n"
+                         "    Linux : sudo apt install ffmpeg")
 
-    DOSSIER.mkdir(exist_ok=True)
-    clips, a_faire = [], []
-    for moment, textes in lire_energie().items():
-        debit, hauteur = REGLAGES.get(moment, ('+0%', '+0Hz'))
-        for texte in textes:
-            for v in VOIX:  # toutes les voix vont au manifeste si leur fichier existe
-                f = nom_fichier(moment, texte, v)
-                clips.append({'c': moment, 't': texte, 'v': v, 'f': f})
-                if v in voix_choisies and (args.refaire or not (DOSSIER / f).exists()):
-                    a_faire.append((texte, v, debit, hauteur, DOSSIER / f))
 
-    print(f'{len(a_faire)} enregistrements à créer…')
-    for i, (texte, v, debit, hauteur, chemin) in enumerate(a_faire, 1):
-        for essai in range(3):
-            try:
-                await creer(texte, v, debit, hauteur, chemin)
-                break
-            except Exception as e:  # réseau capricieux : on réessaie
-                if essai == 2:
-                    raise SystemExit(f'Échec pour « {texte} » ({v}) : {e}')
-                await asyncio.sleep(2)
-        print(f'  {i}/{len(a_faire)}  {chemin.name}')
-
-    # ménage : fichiers qui ne correspondent plus à aucun texte
-    gardes = {c['f'] for c in clips}
-    for vieux in DOSSIER.glob('*.mp3'):
-        if vieux.name not in gardes and any(vieux.name.endswith(f'-{v}.mp3') for v in voix_choisies):
-            vieux.unlink()
+def ecrire_manifeste(clips):
     presents = [c for c in clips if (DOSSIER / c['f']).exists()]
-    contenu = ('// Fichier généré par outils/generer_voix.py : la liste des mots d\'énergie enregistrés (dossier voix/).\n'
+    contenu = ("// Fichier généré par outils/generer_voix.py : la liste des phrases du partenaire enregistrées (dossier voix/).\n"
                'const CLIPS = [\n' + ''.join(f'  {json.dumps(c, ensure_ascii=False)},\n' for c in presents) + '];\n')
     (DOSSIER / 'manifeste.js').write_text(contenu, encoding='utf-8')
-    print(f'voix/manifeste.js : {len(presents)} enregistrements. Change le numéro ?v= dans index.html, puis pousse le dossier voix/.')
+    page_ecoute(presents, 'Vélo coach · voix du partenaire', DOSSIER / 'ecoute.html')
+    # nouveau numéro pour le manifeste dans index.html : le téléphone ne garde pas l'ancienne liste en cache
+    index = RACINE / 'index.html'
+    version = hashlib.sha1(contenu.encode('utf-8')).hexdigest()[:8]
+    page = index.read_text(encoding='utf-8')
+    nouvelle = re.sub(r'(voix/manifeste\.js\?v=)[^"]*', rf'\g<1>{version}', page)
+    if nouvelle != page:
+        index.write_text(nouvelle, encoding='utf-8')
+    return presents
+
+
+async def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--voix', default=','.join(VOIX), help='voix à enregistrer, séparées par des virgules')
+    p.add_argument('--refaire', nargs='+', metavar='PHRASE', help='codes (ex. CF17) ou textes des phrases à refaire')
+    p.add_argument('--tout', action='store_true', help='refaire toutes les phrases')
+    p.add_argument('--oui', action='store_true', help="sans essai d'écoute ni confirmation")
+    args = p.parse_args()
+    voix = [v.strip() for v in args.voix.split(',') if v.strip()]
+    for v in voix:
+        if v not in VOIX:
+            raise SystemExit(f'Voix inconnue : {v} (connues : {", ".join(VOIX)})')
+
+    clips = tous_les_clips(lire_phrases())
+    DOSSIER.mkdir(exist_ok=True)
+    cibles = {r.lower() for r in args.refaire or []}
+    vise = lambda c: c['id'].lower() in cibles or c['t'].lower() in cibles  # noqa: E731
+    if cibles and not any(vise(c) for c in clips):
+        raise SystemExit(f"Aucune phrase ne correspond à : {', '.join(args.refaire)}")
+    a_faire = [c for c in clips if c['v'] in voix
+               and (args.tout or (vise(c) if cibles else not (DOSSIER / c['f']).exists()))]
+
+    if a_faire:
+        verifier_outils()
+        # Essai d'écoute avant une grosse génération
+        if not args.oui and len(a_faire) > 16:
+            echantillon = []
+            for v in voix:
+                for cat in MOMENTS_ESSAI:
+                    c = next((c for c in a_faire if c['v'] == v and c['c'] == cat), None)
+                    if c:
+                        echantillon.append(c)
+            shutil.rmtree(ESSAI, ignore_errors=True)
+            print(f"Essai d'écoute : {len(echantillon)} phrases…")
+            await enregistrer_tout(echantillon, ESSAI)
+            page = ESSAI / 'ecoute.html'
+            page_ecoute(echantillon, "Vélo coach · essai d'écoute", page)
+            print(f'\nÉcoute l\'essai dans ton navigateur : {page}')
+            webbrowser.open(page.as_uri())
+            if not demander(f'Ça te convient ? Enregistrer les {len(a_faire)} phrases ? (o/n) '):
+                print("Rien d'autre n'est enregistré. Dis ce qui ne va pas, on ajuste, puis relance le script.")
+                return
+            for c in echantillon:  # déjà faites : on les garde
+                shutil.move(str(ESSAI / c['f']), str(DOSSIER / c['f']))
+            shutil.rmtree(ESSAI, ignore_errors=True)
+            a_faire = [c for c in a_faire if c not in echantillon]
+        print(f'{len(a_faire)} phrases à enregistrer…')
+        await enregistrer_tout(a_faire, DOSSIER)
+    else:
+        print('Toutes les phrases sont déjà enregistrées.')
+
+    # ménage : fichiers qui ne correspondent plus à aucune phrase
+    gardes = {c['f'] for c in clips}
+    for vieux in DOSSIER.glob('*.mp3'):
+        if vieux.name not in gardes:
+            vieux.unlink()
+    presents = ecrire_manifeste(clips)
+    print(f'\nvoix/manifeste.js : {len(presents)} enregistrements ; index.html mis à jour.')
+    print('Écoute le tout dans voix/ecoute.html, puis pousse le dossier voix/ et index.html.')
 
 
 if __name__ == '__main__':

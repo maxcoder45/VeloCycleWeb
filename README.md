@@ -13,8 +13,8 @@ téléphone en paysage sur le guidon.
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
 - `pieces.js` : ces illustrations converties pour l'animation ; généré par `python3 outils/svg_vers_js.py`, à relancer après chaque modification d'un SVG
 - `cardio.js` : ceinture cardio Bluetooth (service standard « Heart Rate ») : pouls affiché, témoin de connexion, reconnexion
-- `energie.js` : les mots d'énergie de la coach (« Allez, allez ! », « Lâche pas ! », « Malade ! »…), par moment : départ, sprint, dernier, bravo, tiens bon, récup, fin
-- `voix/` : ces mots enregistrés en MP3 et leur liste `voix/manifeste.js` ; générés par `outils/generer_voix.py` (voir plus bas)
+- `partenaire.js` : les phrases du partenaire (Antoine ou Sylvie), par moment : départ, avant un bloc, côte, sprint, dernier, fin de bloc, récup, conseils de forme…
+- `voix/` : ces phrases enregistrées en MP3, leur liste `voix/manifeste.js` et la page d'écoute `voix/ecoute.html` ; générés par `outils/generer_voix.py` (voir plus bas)
 - `gabarits.js` : 40/20, Tabata, séances types « N × (effort / récup) », Personnaliser, Cardio et « Surprends-moi »
 - `app.js` : déroulement de la séance, pause, accueil et réglages
 
@@ -29,25 +29,35 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=si
 
 À chaque version, changer le numéro `?v=…` des fichiers CSS et JS dans `index.html` : sinon le navigateur peut garder les anciens fichiers en cache (environ 10 min sur GitHub Pages).
 
-## Voix enregistrées (edge-tts)
-Les mots d'énergie peuvent être dits par des voix neuronales enregistrées (Sylvie et Antoine, français du Canada), plus vivantes que la voix du téléphone. Les consignes (résistance, cadence) restent dites par la voix du téléphone, juste après le mot enregistré. À lancer sur un ordinateur relié à Internet :
+## Deux voix : l'annonceur et le partenaire
+- **L'annonceur** (voix du téléphone, hors écran) décrit l'entraînement : l'étape suivante, sa durée et la **résistance**, les 15 dernières secondes d'un long effort, la mi-séance, la fin.
+- **Le partenaire** roule à l'écran et commente, juste après l'annonceur : réactions, encouragements, conseils de forme, un peu de lui-même. Sa voix suit la silhouette : **Antoine** (homme) ou **Sylvie** (femme). Il ne nomme jamais une séance : les programmes peuvent changer sans réenregistrer.
+- Le partenaire roule à sa façon : il se lève dans les côtes dures, pédale vite au sprint et plus lentement en côte. Ce n'est pas une consigne : le cycliste fait comme il veut (ni cadence ni position imposées).
+- Case **Partenaire qui commente** à l'accueil. Ce qu'il dit s'affiche aussi dans le bandeau. À la fin, le nombre de commentaires joués (enregistrés, ou avec la voix du téléphone).
+
+## Voix enregistrées du partenaire (edge-tts)
+Les phrases de `partenaire.js` sont enregistrées avec les voix neuronales de Microsoft (Antoine et Sylvie, français du Canada). À lancer sur un ordinateur relié à Internet :
 ```
-python3 -m pip install edge-tts      # avec le même Python que la ligne suivante
-python3 outils/generer_voix.py              # les deux voix ; --voix sylvie pour une seule
+python3 -m pip install edge-tts      # une seule fois, avec le même Python que la ligne suivante
+winget install ffmpeg                # une seule fois (Mac : brew install ffmpeg)
+python3 outils/generer_voix.py       # essai d'écoute, confirmation, puis tout le reste
 ```
-Le script crée les MP3 manquants dans `voix/` et réécrit `voix/manifeste.js`. Ensuite : changer le `?v=…` dans `index.html`, puis pousser `voix/`. Après une modification de `energie.js`, le relancer : seuls les nouveaux textes sont créés et les fichiers devenus inutiles sont supprimés.
-Au chargement, l'appli prépare chaque enregistrement : silence d'edge-tts coupé, voix plus claire sur un haut-parleur de téléphone, et toutes les voix mises au même volume, fort. Sans enregistrements, la voix du téléphone dit les mêmes mots. À l'accueil, le choix **Encouragements** (mélange des voix, une seule voix ou voix du téléphone) apparaît dès qu'il y a des enregistrements.
+- **Essai d'écoute** : le script enregistre d'abord 8 phrases par voix et les ouvre dans le navigateur, puis demande « Ça te convient ? (o/n) » avant les quelque 400 autres.
+- Chaque phrase est **nettoyée** avec ffmpeg : silence coupé, basses inutiles retirées, compression douce de la voix, même volume pour toutes (−16 LUFS), limiteur contre la saturation. L'appli les joue telles quelles.
+- Le script écrit `voix/manifeste.js`, la page d'écoute `voix/ecoute.html` (toutes les phrases, Antoine et Sylvie côte à côte) et change lui-même le `?v=` du manifeste dans `index.html`. Il reste à pousser `voix/` et `index.html`.
+- `--refaire CF17` refait une phrase (par son code ou son texte) ; `--tout` refait tout ; `--voix sylvie` une seule voix.
+- Après une modification de `partenaire.js`, le relancer : seules les phrases nouvelles ou modifiées sont enregistrées, les fichiers inutiles sont supprimés.
+- Sans enregistrements, le partenaire parle avec la voix du téléphone.
 
 ## Pendant la séance
 - **Appui long** (une demi-seconde) sur l'écran : pause. Aussi : geste retour, appel, verrouillage.
 - Pause silencieuse. **Reprendre** : immédiat après moins de 30 s de pause ; sinon décompte 3-2-1 en bips et rappel de l'étape.
 - Menu pause : **Reprendre**, ou **Quitter** (maintenir le bouton une seconde) qui affiche l'écran de fin.
-- Phrases variées : un mot d'énergie, la phrase et parfois un encouragement sont tirés au hasard et combinés ; les phrases récentes ne reviennent pas tout de suite, même d'une séance à l'autre. Sifflet au départ d'un sprint, cloche à la fin de la séance.
-- La coach annonce l'étape suivante **avant** le changement (bandeau « Ensuite : … ») ; au changement, un mot ou un bip.
-  Dans un bloc répété, elle ne parle qu'au début, à la dernière répétition et à la fin ; les bips, toujours.
+- À l'écran : le temps de l'étape, la **résistance** en gros, le relief (le décor du partenaire), la couleur de l'intensité.
+- L'annonceur annonce l'étape suivante **avant** le changement (bandeau « Ensuite : … ») ; au changement, un bip et souvent un mot du partenaire. Dans un bloc répété, le partenaire marque la moitié, l'avant-dernier et le dernier ; les bips, toujours.
+- Phrases tirées au hasard : les phrases récentes ne reviennent pas tout de suite, même d'une séance à l'autre. Sifflet au départ d'un sprint, cloche à la fin de la séance.
 - Le décompte de l'étape est le temps principal ; le temps total est discret, en bas à droite, en minutes arrondies (« reste 18 min »).
 - Colonne de droite regroupée par blocs : le bloc en cours en couleur, les autres en gris (✓ pour les blocs faits), points pour les répétitions.
-- La prise des mains est au choix du cycliste : seule la position (assis ou debout) est indiquée.
 
 ## Format d'une séance
 ```json
@@ -56,16 +66,16 @@ Au chargement, l'appli prépare chaque enregistrement : silence d'edge-tts coup�
   "type": "hiit",                // ou "cardio" (voix plus douce)
   "segments": [
     { "nom": "Échauffement", "duree": 180, "terrain": "plat", "effort": 3,
-      "cadence": [80, 90], "resistance": 3, "position": "assis", "zone": 1,
-      "message": "Texte dit et affiché par la coach" },
+      "resistance": 3, "zone": 1,
+      "message": "Texte dit par l'annonceur et affiché" },
     { "repeter": 4, "segments": [ { ... }, { ... } ] }
   ]
 }
 ```
-- `terrain` : plat, faux-plat, montee, montee-raide, descente (pente de la route)
-- `effort` 1-10 : couleur (≤2 bleu, 3-5 vert, 6-8 orange, 9-10 rouge, posture sprint)
+- `terrain` : plat, faux-plat, montee, montee-raide, descente : le relief du partenaire (il se lève dans les côtes dures)
+- `effort` 1-10 : couleur (≤2 bleu, 3-5 vert, 6-8 orange, 9-10 rouge) et allure du partenaire
 - `resistance` 1-10 : résistance relative, la même consigne pour tous les vélos (si absente, déduite du terrain)
-- `position` : assis ou debout (un ancien champ `mains` est ignoré)
+- `cadence`, `position` et `mains` (anciennes versions) sont ignorés : le cycliste choisit
 - `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
 
 ## Accueil
@@ -73,9 +83,8 @@ Au chargement, l'appli prépare chaque enregistrement : silence d'edge-tts coup�
   - 40/20 (10 à 45 min) et Tabata (5 à 30 min) ;
   - huit séances types à durée fixe, « 10 × (1 min / 3 min) », etc. : effort en rouge, récupération en bleu ;
   - **Personnaliser** : répétitions, durée et niveau de l'effort et de la récupération, mémorisés.
-- Onglet **Cardio** : 30, 45, 60 ou 90 min « à ton rythme », sans consigne d'effort ni de cadence.
+- Onglet **Cardio** : 30, 45, 60 ou 90 min « à ton rythme », sans consigne d'effort ni de résistance.
 - Niveaux d'intensité : Facile (effort 1-4), Soutenu (5-6), Difficile (7-8), Max (9-10).
-- Séances types : efforts de 1 min en alternance assis / debout ; de 3 à 5 min, la dernière minute debout ; sprints de 30 s assis.
 - **Échauffement** 10 min ou 0, **retour au calme** 5 min ou 0, pour toutes les séances. La durée choisie est celle du corps de la séance ; le total est affiché.
 - **🎲 Surprends-moi** (dans la liste des séances, ou le bouton du même nom) en 10 à 60 min, échauffement et retour au calme compris (« Durée totale ») ; le bouton devient « 🎲 Une autre » pour tirer une autre séance : un intervalle au hasard (jamais le cardio) ; les séances types gardent leur forme, avec au moins 3 répétitions.
 - **Sans voix (bips seulement)** et **Programme masqué** (pas de liste des étapes : la scène prend la place).

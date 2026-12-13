@@ -54,9 +54,6 @@ function dureeParlee(sec) {
 function normaliserSegment(s) {
   const terrains = APPAREIL.terrains;
   const terrain = terrains[normaliser(s.terrain)] ? normaliser(s.terrain) : Object.keys(terrains)[0];
-  let cad = Array.isArray(s.cadence) ? s.cadence.map(Number) : [Number(s.cadence)];
-  cad = cad.filter((n) => n > 0);
-  if (!cad.length) cad = [APPAREIL.cadenceDefaut];
   const effort = borner(Math.round(Number(s.effort) || 3), 1, 10);
   // Résistance relative 1-10 ; si absente, déduite du terrain.
   let resistance = Number(s.resistance);
@@ -67,11 +64,10 @@ function normaliserSegment(s) {
     terrain,
     effort,
     resistance: borner(Math.round(resistance), 1, 10),
-    cadence: [Math.min(...cad), Math.max(...cad)],
-    position: normaliser(s.position) === 'debout' ? 'debout' : 'assis',
     zone: s.zone ?? null,
     message: String(s.message || ''),
-    libre: Boolean(s.libre), // cardio : pas de consigne d'effort, de résistance ni de cadence
+    libre: Boolean(s.libre), // cardio : pas de consigne d'effort ni de résistance
+    // (les anciens champs « cadence » et « position » sont ignorés : le cycliste choisit)
     intensite: s.intensite,
   };
   seg.intensite = intensite(seg);
@@ -80,7 +76,7 @@ function normaliserSegment(s) {
 
 // Déplie récursivement un groupe ; « pos » = rang du segment dans un tour du groupe.
 // Un segment peut porter « pair » : des valeurs qui remplacent les siennes aux répétitions paires
-// (ex. { "position": "debout" } pour alterner assis et debout).
+// (ex. { "terrain": "montee" } pour alterner plat et côte).
 function deplier(liste, sortie) {
   for (const item of liste) {
     if (item && Array.isArray(item.segments)) {
@@ -219,61 +215,17 @@ const TONS = {
   normal: { rate: 1.0,  pitch: 1.0 },
 };
 
-// Phrases communes à tous les appareils, en tutoiement et neutres. Chaque moment a beaucoup de
-// variantes ; les mots d'énergie (ENERGIE, energie.js) s'ajoutent devant certaines d'entre elles.
-// (Les conseils de forme, eux, viennent de APPAREIL.conseils.)
+// Phrases de l'annonceur (voix du téléphone) : il décrit l'entraînement, sans plus.
+// Les commentaires, encouragements et conseils viennent du partenaire (PARTENAIRE, partenaire.js).
 const PHRASES = {
-  intro: ['Installe-toi bien.', 'Prépare-toi.', 'On se met en place.', 'Prends ta position.',
-    'Bienvenue sur le vélo !', 'Allez, on se réchauffe.', 'Ça va être une belle séance.',
-    'Mets-toi confortable, on commence bientôt.', 'Respire un bon coup, on part.',
-    "C'est ton moment, profites-en.", 'Peu importe la journée, on y va !',
-    'Ajuste ta selle si besoin, on démarre.', 'Bonne séance !', 'On se met en mode vélo.'],
-  premier: ['Première étape :', 'On démarre avec :', 'Pour débuter :', 'On commence par :', 'Au menu pour commencer :',
-    'Premier morceau :', 'Pour te mettre en train :'],
-  prochaine: ['Prochaine étape :', 'Ensuite :', "Ce qui s'en vient :", 'Prépare-toi pour la suite :',
-    "Dans quelques secondes :", 'La suite :', 'Prochain morceau :', 'Après ça :', 'Ça s\'en vient :',
-    'Garde de l\'énergie pour la suite :', 'Tantôt :', 'Prépare tes jambes pour :'],
-  motGo: ["C'est l'effort.", "On monte l'intensité.", 'Montre-moi ce que tu as.', "C'est le temps de travailler.",
-    'Pédale avec intention.', 'Fais-toi plaisir.', 'On embarque.', 'Mets de la pression sur les pédales.',
-    "Ça commence à être sérieux.", 'Trouve ton rythme rapidement.', 'Les jambes, au travail !'],
-  motSprint: ["C'est le sprint !", 'Sprint, cent pour cent !', 'Vite, vite, vite !', 'Tout de suite, à fond !',
-    'Cadence au maximum !', 'Le plus vite possible !', 'Tu sprintes, là !', 'Fais tourner les jambes !'],
-  motDoux: ['On y va.', 'À toi de jouer.', 'Trouve ton rythme.', 'Doucement, on installe le rythme.',
-    'On y va tranquillement.', 'Prends le temps de te réchauffer.', 'Une chose à la fois.', 'Laisse les jambes trouver leur place.'],
-  motRecup: ['Récupère.', 'On relâche.', 'Relâche un peu.', 'Coupe les gaz, garde un peu de résistance.',
-    'Laisse redescendre le cœur.', 'Garde les jambes en mouvement.', 'Profites-en pour boire.',
-    'Souffle un peu.', 'On reprend son souffle.', 'Respire, ça fait du bien.', 'Petit répit, profites-en.',
-    'Relâche les épaules.'],
-  derniere15: ['Dernières 15 secondes, vide le réservoir !', 'Encore 15 secondes, donne tout !',
-    '15 secondes, tu es presque là !', 'Plus que 15 secondes !', '15 secondes, termine en force !',
-    'Dernier petit 15 secondes !', '15 secondes, garde la cadence !', 'Encore 15, lâche rien !'],
-  deboutFin: ['Dernière minute, debout !', 'Debout pour la dernière minute, hanches au-dessus de la selle !',
-    'Une minute debout, on finit ça !', 'Debout ! Dernière minute.', 'Lève-toi, dernière minute !'],
-  debout: ['Debout !', 'Debout sur les pédales !', 'Lève-toi !', 'Debout, hanches au-dessus de la selle !', 'En danseuse !'],
-  assis: ['Assieds-toi en douceur, garde le rythme.', 'Assis, en douceur.', 'Retour assis.', 'Rassieds-toi, garde la cadence.',
-    'Assis, on garde la pression.'],
-  finBloc: ['Bloc terminé !', 'Beau bloc !', 'Ce bloc-là est fait.', 'Bloc complété !', 'Un bloc de plus derrière toi.',
-    'Bloc réglé !', 'Et un bloc de fait !', 'Bloc dans la poche !', 'Ça, c\'est un bloc de fait.'],
-  dernierRep: ['Dernier !', 'Dernière répétition !', 'Dernier effort du bloc !', 'Le dernier du bloc !', 'Plus qu\'un !',
-    'Dernier de la série !'],
-  avantDernier: ['Avant-dernier !', 'Plus que deux !', 'Encore deux !', 'Deux à faire !'],
-  moitieBloc: ['Moitié du bloc !', 'La moitié est faite !', 'Mi-bloc !', 'On est à la moitié du bloc !'],
-  dernier: ['Dernier intervalle, donne tout ce qui te reste !', "C'est le dernier, vas-y à fond !",
-    'Dernier effort de la séance, tout ce qui reste !', "Le dernier de la séance, vide tout !",
-    'Dernier effort ! Laisse tout ici.', "C'est le dernier, finis ça en beauté !", 'Dernier de la journée !'],
-  reprise: ['On repart.', "C'est reparti.", 'On reprend.', 'Allez, on continue.', 'De retour en selle.',
-    'On se remet en marche.', 'On reprend où on était.'],
-  mi: ['On est à mi-chemin ! Continue comme ça.', 'La moitié est faite, lâche pas !', 'Mi-parcours, tu fais une belle job.',
-    'Moitié faite ! Garde ton attention sur ton souffle.', 'Déjà la moitié !', 'Mi-séance, tout va bien.',
-    "La moitié est derrière toi !", 'Moitié de la séance, belle constance.', 'Tu as fait la moitié, le reste se fait !'],
-  fin: ["Séance terminée. Prends le temps de t'étirer.", 'Et voilà, séance complétée !', "Belle séance, pense à boire et à t'étirer.",
-    "Beau travail aujourd'hui, bravo pour ton effort !", "Séance terminée ! Attends l'arrêt complet des pédales avant de descendre.",
-    'Tu as de quoi sourire !', 'Ça, c\'était une vraie séance !',
-    'Tes jambes vont s\'en souvenir. Bravo !', 'Bois un bon verre d\'eau, tu le mérites.', 'Merci de ta présence, à la prochaine !'],
-  general: ['Vérifie ta posture : épaules basses, dos long.', "Pense à t'hydrater.", 'Belle job, continue comme ça.',
-    'Inspire par le nez, expire fort par la bouche.', 'Détends la mâchoire, relâche le front.', 'Tu roules bien !',
-    "Garde le sourire, ça aide !", 'Reste dans ta bulle.', 'Chaque coup de pédale compte.', 'Ça roule !',
-    'Un coup de pédale à la fois.', 'Relâche les mains sur le guidon.'],
+  accueil: ['Bienvenue.', 'Bonne séance.', 'Début de la séance.', 'La séance commence.'],
+  premier: ['Première étape :', 'On démarre avec :', 'Pour débuter :', 'On commence par :'],
+  prochaine: ['Prochaine étape :', 'Ensuite :', "Ce qui s'en vient :", 'Dans quelques secondes :', 'La suite :',
+    'Prochain morceau :', 'Après ça :', "Ça s'en vient :"],
+  reprise: ['On repart.', "C'est reparti.", 'On reprend.', 'Reprise de la séance.'],
+  derniere15: ['Dernières 15 secondes.', 'Encore 15 secondes.', 'Plus que 15 secondes.', '15 secondes.'],
+  mi: ['Mi-parcours.', 'La moitié de la séance est faite.', 'On est à la moitié de la séance.', 'Mi-séance.'],
+  fin: ['Séance terminée.', 'Fin de la séance.', 'Séance complétée.'],
 };
 
 // Tirages récents, gardés d'une séance à l'autre : la séance suivante ne recommence pas pareil.
@@ -300,29 +252,25 @@ function tirerDans(cle, liste, valeur = (x) => x) {
   memoriserRecents();
   return p;
 }
-// Une phrase d'un moment (dans PHRASES ou les conseils de l'appareil).
-const tirer = (banque) => tirerDans(banque, PHRASES[banque] || APPAREIL.conseils[banque] || PHRASES.general);
+// Une phrase de l'annonceur.
+const tirer = (banque) => tirerDans(banque, PHRASES[banque]);
 const auHasard = (p) => Math.random() < p;
-const joindre = (...morceaux) => morceaux.filter(Boolean).join(' ');
 
-/* ---------- Mots d'énergie enregistrés (voix/manifeste.js, créé par outils/generer_voix.py) ---------- */
+/* ---------- Voix du partenaire enregistrées (voix/manifeste.js, créé par outils/generer_voix.py) ----------
+   Les fichiers sont déjà nettoyés par le script (silence coupé, volume égalisé) : l'appli les joue tels quels. */
 const enregistrements = {
-  voix: 'melange',         // une voix du manifeste, « melange » ou « aucune » (voix du téléphone)
+  voix: 'antoine',         // voix du partenaire (suit la silhouette)
   tampons: new Map(),      // fichier → AudioBuffer prêt à jouer
   enCours: new Set(),
   tous: () => (typeof CLIPS !== 'undefined' && Array.isArray(CLIPS) ? CLIPS : []),
-  voixDisponibles() { return [...new Set(this.tous().map((c) => c.v))]; },
-  liste(cat) {
-    if (this.voix === 'aucune') return [];
-    return this.tous().filter((c) => c.c === cat && (this.voix === 'melange' || c.v === this.voix));
-  },
+  liste(cat) { return this.tous().filter((c) => c.c === cat && c.v === this.voix); },
   async charger(c) {
     const ctx = contexteAudio();
     if (!ctx || this.tampons.has(c.f) || this.enCours.has(c.f)) return;
     this.enCours.add(c.f);
     try {
       const r = await fetch(`voix/${c.f}`);
-      if (r.ok) this.tampons.set(c.f, await preparerVoix(await ctx.decodeAudioData(await r.arrayBuffer())));
+      if (r.ok) this.tampons.set(c.f, await ctx.decodeAudioData(await r.arrayBuffer()));
     } catch (e) { /* fichier absent : la voix du téléphone prendra le relais */ }
     this.enCours.delete(c.f);
   },
@@ -334,99 +282,94 @@ const enregistrements = {
       this.charger(reste.splice(Math.floor(Math.random() * reste.length), 1)[0]);
     }
   },
-  prechargerTout() { for (const cat of Object.keys(ENERGIE)) this.precharger(cat); },
+  prechargerTout() { for (const cat of Object.keys(PARTENAIRE)) this.precharger(cat); },
+  changerVoix(v) {
+    if (v === this.voix) return;
+    this.voix = v;
+    this.tampons.clear();
+    this.prechargerTout();
+  },
 };
 
-// Prépare un enregistrement, une seule fois au chargement :
-// - coupe le silence qu'edge-tts ajoute au début et surtout à la fin (fichiers rallongés à 1,9 s) ;
-// - coupe les basses inutiles sur un haut-parleur de téléphone et ajoute de la présence (voix plus claire,
-//   surtout pour une voix grave) ;
-// - met toutes les voix au même volume, fort comme la voix du téléphone, avec un écrêtage doux.
-const NIVEAU_VOIX = 0.3; // RMS visé de la parole
-async function preparerVoix(brut) {
-  const sr = brut.sampleRate;
-  const d0 = brut.getChannelData(0);
-  const seuil = 0.01;
-  let a = 0;
-  let b = d0.length - 1;
-  while (a < b && Math.abs(d0[a]) < seuil) a++;
-  while (b > a && Math.abs(d0[b]) < seuil) b--;
-  const debut = Math.max(0, a - Math.round(0.03 * sr));
-  const fin = Math.min(d0.length, b + Math.round(0.09 * sr));
-  const ctx = new OfflineAudioContext(1, fin - debut, sr);
-  const src = ctx.createBufferSource();
-  src.buffer = brut;
-  const passeHaut = ctx.createBiquadFilter();
-  passeHaut.type = 'highpass';
-  passeHaut.frequency.value = 140;
-  const presence = ctx.createBiquadFilter();
-  presence.type = 'peaking';
-  presence.frequency.value = 3000;
-  presence.Q.value = 0.8;
-  presence.gain.value = 5;
-  src.connect(passeHaut).connect(presence).connect(ctx.destination);
-  src.start(0, debut / sr);
-  const sortie = await ctx.startRendering();
-  const d = sortie.getChannelData(0);
-  let somme = 0;
-  let n = 0;
-  for (const x of d) if (Math.abs(x) > seuil) { somme += x * x; n++; }
-  const gain = Math.min(8, NIVEAU_VOIX / (n ? Math.sqrt(somme / n) : 0.1));
-  const coude = 0.7;
-  for (let i = 0; i < d.length; i++) {
-    const y = d[i] * gain;
-    const m = Math.abs(y);
-    d[i] = m <= coude ? y : Math.sign(y) * (coude + 0.27 * Math.tanh((m - coude) / 0.27));
-  }
-  return sortie;
-}
+/* ---------- Le partenaire : Antoine (silhouette homme) ou Sylvie (silhouette femme) ----------
+   Il roule avec le cycliste et commente. Il parle APRÈS l'annonceur, une demi-seconde après que la voix
+   du téléphone s'est tue (Android baisse parfois le son de l'appli pendant qu'elle parle). Un commentaire
+   qui attend trop longtemps est abandonné. Sans enregistrement, sa phrase est dite par la voix du téléphone. */
+const PAUSE_APRES_ANNONCE = 500; // ms
+const ATTENTE_MAX = 8000;         // ms
+const partenaire = {
+  actif: true,
+  attente: null,     // { cat, pret, expire, force }
+  finAnnonce: 0,     // dernier instant où la voix du téléphone parlait
+  joues: 0,          // commentaires enregistrés joués pendant la séance
+  auTelephone: 0,    // commentaires dits par la voix du téléphone (enregistrement absent ou pas prêt)
+  surParole: null,   // (texte) => … : l'appli affiche le commentaire
+  texte(e) { return (enregistrements.voix === 'sylvie' ? e.s : e.a) || e.t; },
+  // Demande un commentaire d'un moment ; le plus récent remplace celui qui attendait.
+  dire(cat, { delai = 0, force = false } = {}) {
+    if (!PARTENAIRE[cat] || (!force && (!this.actif || coach.muet))) return;
+    const t = performance.now() + delai * 1000;
+    this.attente = { cat, pret: t, expire: t + ATTENTE_MAX, force };
+  },
+  annuler() { this.attente = null; },
+  // À chaque image : dit le commentaire en attente quand la voie est libre.
+  tic() {
+    const t = performance.now();
+    if (telephoneParle()) this.finAnnonce = t;
+    const a = this.attente;
+    if (!a) return;
+    if (t > a.expire) { this.attente = null; return; }
+    if (t < a.pret || coach.parle() || t - this.finAnnonce < PAUSE_APRES_ANNONCE) return;
+    this.attente = null;
+    this.jouer(a.cat);
+  },
+  jouer(cat) {
+    const ctx = contexteAudio();
+    const prets = enregistrements.liste(cat).filter((c) => enregistrements.tampons.has(c.f));
+    let texte;
+    if (ctx && prets.length) {
+      const c = tirerDans(`p-${cat}`, prets, (x) => x.t);
+      const tampon = enregistrements.tampons.get(c.f);
+      enregistrements.tampons.delete(c.f); // libère la mémoire ; un autre est chargé à sa place
+      enregistrements.precharger(cat);
+      coach.jouerClip(tampon);
+      texte = c.t;
+      this.joues++;
+    } else {
+      texte = this.texte(tirerDans(`p-${cat}`, PARTENAIRE[cat], (e) => this.texte(e)));
+      coach.parler(texte, 'motive');
+      this.auTelephone++;
+    }
+    if (this.surParole) this.surParole(texte);
+  },
+};
+const telephoneParle = () => 'speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending);
 
-// Un mot d'énergie : l'enregistrement s'il est prêt, sinon son texte pour la voix du téléphone.
-function energie(cat) {
-  const prets = enregistrements.liste(cat).filter((c) => enregistrements.tampons.has(c.f));
-  if (prets.length) {
-    const c = tirerDans(`e-${cat}`, prets, (x) => x.t);
-    const tampon = enregistrements.tampons.get(c.f);
-    enregistrements.tampons.delete(c.f); // libère la mémoire ; un autre est chargé à sa place
-    enregistrements.precharger(cat);
-    return { texte: c.t, tampon };
-  }
-  return { texte: tirerDans(`e-${cat}`, ENERGIE[cat] || []), tampon: null };
-}
-
+// L'annonceur (voix du téléphone) ; joue aussi les enregistrements du partenaire.
 const coach = {
   voix: null,
   muet: false,   // « Sans voix (bips seulement) »
-  clip: null,    // enregistrement en cours
-  attente: [],   // phrases à dire après l'enregistrement en cours
-  // energie : moment (depart, sprint, dernier, bravo, tienbon, recup, fin) dont un mot précède la phrase
-  dire(phrase, { ton = 'normal', prioritaire = false, force = false, energie: cat = null } = {}) {
-    if (this.muet && !force) return;
+  clip: null,    // enregistrement du partenaire en cours
+  attente: [],   // annonces à dire après l'enregistrement en cours
+  dire(phrase, { ton = 'normal', prioritaire = false, force = false } = {}) {
+    if ((this.muet && !force) || !phrase) return;
     if (prioritaire) this.taire();
-    let texte = phrase || '';
-    if (cat) {
-      const e = energie(cat);
-      const ctx = contexteAudio();
-      if (e.tampon && ctx) {
-        initAudio();
-        const src = ctx.createBufferSource();
-        src.buffer = e.tampon;
-        src.connect(ctx.destination);
-        if (this.clip) { this.attente.push([texte, ton]); return; }
-        this.clip = src;
-        src.onended = () => {
-          if (this.clip !== src) return; // interrompu
-          this.clip = null;
-          if (texte) this.parler(texte, ton);
-          for (const [t, tn] of this.attente.splice(0)) this.parler(t, tn);
-        };
-        src.start();
-        return;
-      }
-      texte = joindre(e.texte, texte);
-    }
-    if (this.clip) this.attente.push([texte, ton]);
-    else this.parler(texte, ton);
+    if (this.clip) this.attente.push([phrase, ton]);
+    else this.parler(phrase, ton);
+  },
+  jouerClip(tampon) {
+    const ctx = contexteAudio();
+    initAudio();
+    const src = ctx.createBufferSource();
+    src.buffer = tampon;
+    src.connect(ctx.destination);
+    this.clip = src;
+    src.onended = () => {
+      if (this.clip !== src) return; // interrompu
+      this.clip = null;
+      for (const [t, tn] of this.attente.splice(0)) this.parler(t, tn);
+    };
+    src.start();
   },
   parler(texte, ton) {
     if (!('speechSynthesis' in window) || !texte) return;
@@ -437,7 +380,7 @@ const coach = {
     u.pitch = t.pitch;
     speechSynthesis.speak(u);
   },
-  parle() { return Boolean(this.clip) || ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)); },
+  parle() { return Boolean(this.clip) || telephoneParle(); },
   taire() {
     this.attente = [];
     if (this.clip) { const c = this.clip; this.clip = null; try { c.stop(); } catch (e) { /* déjà fini */ } }

@@ -14,7 +14,7 @@ const CLE = {
   seance: 'velo.seanceJSON', gabarit: 'velo.gabarit', tenue: 'velo.tenue', teint: 'velo.teint',
   type: 'velo.type', durees: 'velo.durees', dureeCardio: 'velo.dureeCardio', dureeSurprise: 'velo.dureeSurprise',
   echauf: 'velo.echauf', calme: 'velo.calme', perso: 'velo.perso',
-  silhouette: 'velo.silhouette', cheveux: 'velo.cheveux', voixEnergie: 'velo.voixEnergie',
+  silhouette: 'velo.silhouette', cheveux: 'velo.cheveux', partenaire: 'velo.partenaire',
 };
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
 const APPUI_LONG = 500;  // ms : appui long pour mettre en pause
@@ -49,20 +49,13 @@ const blocDe = (s) => etat.seance.blocs[s.bloc];
 /* ============================================================
    Textes
    ============================================================ */
-function phraseCadence(s) {
-  return s.cadence[0] === s.cadence[1] ? `cadence ${s.cadence[0]}` : `cadence ${s.cadence[0]} à ${s.cadence[1]}`;
-}
-// « debout, monte la résistance à 8, cadence 70 à 80 »
+// Ce que dit l'annonceur d'une étape : seulement la résistance (« monte la résistance à 8 »).
 function infosParlees(s, ref) {
   if (s.libre) return 'à ton rythme';
-  const m = [];
-  const post = postureParlee(s);
-  if (post) m.push(post);
-  if (!ref || ref.resistance === s.resistance) m.push(`résistance ${s.resistance}`);
-  else m.push(`${s.resistance > ref.resistance ? 'monte' : 'baisse'} la résistance à ${s.resistance}`);
-  m.push(phraseCadence(s));
-  return m.join(', ');
+  if (!ref || ref.libre || ref.resistance === s.resistance) return `résistance ${s.resistance}`;
+  return `${s.resistance > ref.resistance ? 'monte' : 'baisse'} la résistance à ${s.resistance}`;
 }
+const estMontee = (s) => Boolean(s) && s.terrain.startsWith('montee');
 const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // Nom d'un bloc : en mode masqué, on ne dévoile pas le nombre de répétitions.
 const nomBlocEcran = (b) => (etat.masque ? b.tete.nom : b.nom);
@@ -101,8 +94,6 @@ function construireListe() {
     }
     ol.appendChild(li);
   }
-  $('barre-effort').innerHTML = '<span></span>'.repeat(10);
-  $('barre-resistance').innerHTML = '<span></span>'.repeat(10);
 }
 
 function majSegmentAffiche(i) {
@@ -125,16 +116,10 @@ function majSegmentAffiche(i) {
 
   document.documentElement.style.setProperty('--int', COULEURS[s.intensite]);
   texte($('nom-seg'), nomSegEcran(s));
-  // cardio : pas de consigne, « À ton rythme »
+  // la seule consigne : la résistance (cardio : « À ton rythme ») ; le relief est le décor du partenaire
   document.body.classList.toggle('libre', s.libre);
-  texte($('cadence'), s.libre ? 'À ton rythme' : s.cadence[0] === s.cadence[1] ? `${s.cadence[0]}` : `${s.cadence[0]}–${s.cadence[1]}`);
+  texte($('resistance'), s.libre ? 'À ton rythme' : String(s.resistance));
   texte($('terrain'), s.libre ? 'Cardio' : APPAREIL.terrains[s.terrain].nom);
-  texte($('posture'), s.libre ? 'Position au choix' : s.position === 'debout' ? 'Debout' : 'Assis');
-  texte($('effort-val'), String(s.effort));
-  texte($('niveau-val'), NIVEAUX[niveauDe(s.effort)]);
-  texte($('resistance-val'), String(s.resistance));
-  [...$('barre-effort').children].forEach((sp, k) => sp.classList.toggle('on', k < s.effort));
-  [...$('barre-resistance').children].forEach((sp, k) => sp.classList.toggle('on', k < s.resistance));
 }
 
 let minuterieBanniere = null;
@@ -153,6 +138,7 @@ function demarrer() {
   if (!etat.seance) return;
   initAudio();
   enregistrements.prechargerTout();
+  Object.assign(partenaire, { joues: 0, auTelephone: 0, attente: null });
   pleinEcran();
   verrouiller();
   history.pushState({ seance: true }, ''); // le geste retour mettra en pause
@@ -167,7 +153,8 @@ function demarrer() {
   montrer('entrainement');
   redimensionner();
   const s0 = etat.seance.segs[0];
-  coach.dire(`${tirer('intro')} ${tirer('premier')} ${s0.nom}. ${majuscule(infosParlees(s0))}.`, { prioritaire: true });
+  coach.dire(`${tirer('accueil')} ${tirer('premier')} ${s0.nom}. ${majuscule(infosParlees(s0))}.`, { prioritaire: true });
+  partenaire.dire('departSeance');
   banniere(`${s0.nom} · ${resumeEcran(s0)}`);
   lancerDecompte('debut');
 }
@@ -204,6 +191,7 @@ function pause() {
   $('pause').classList.remove('cache');
   annulerQuitter();
   coach.taire();
+  partenaire.annuler();
 }
 
 // Reprise : immédiate après une courte pause ; décompte en bips et rappel après une longue.
@@ -245,9 +233,11 @@ function debutQuitter(e) {
 function finir(complete) {
   etat.mode = 'fin';
   coach.taire();
+  partenaire.annuler();
   if (complete) {
     cloche();
-    coach.dire(tirer('fin'), { ton: 'doux', energie: 'fin' });
+    coach.dire(tirer('fin'), { ton: 'doux' });
+    partenaire.dire('finSeance');
   }
   const nomSeance = etat.masque && estSurprise() ? 'Séance surprise' : etat.seance.nom;
   $('fin-titre').textContent = complete ? 'Séance terminée 🎉' : 'Séance arrêtée';
@@ -255,6 +245,7 @@ function finir(complete) {
     ? `${nomSeance} · ${fmt(etat.seance.total)}`
     : `${nomSeance} · ${fmt(Math.min(etat.ecoule, etat.seance.total))} sur ${fmt(etat.seance.total)}`;
   afficherGraphiquePouls();
+  afficherBilanPartenaire();
   $('pause').classList.add('cache');
   $('decompte').classList.add('cache');
   liberer();
@@ -262,14 +253,17 @@ function finir(complete) {
   montrer('fin');
 }
 
-/* Règles de la voix
-   - L'étape suivante est annoncée AVANT le changement (APPAREIL.delaiAnnonce secondes),
-     quand on change de bloc ; un bandeau « Ensuite : … » l'accompagne.
-   - Au changement : un mot court (« Go ! », « Récupère. ») ; dans un bloc répété, rien
-     sauf « Dernier ! » à la dernière répétition et un mot à la fin du bloc.
-   - Conseils de forme sur les segments seuls d'au moins 45 s, et sur ceux de 2 min et plus dans un bloc ;
-     « Dernières 15 secondes » à la fin d'un effort de 2 min et plus.
-   - Les bips 3-2-1 et le bip de départ, toujours. */
+/* Qui parle, et quand
+   L'annonceur (voix du téléphone) décrit l'entraînement :
+   - l'étape suivante, AVANT le changement (APPAREIL.delaiAnnonce secondes), quand on change de bloc,
+     avec un bandeau « Ensuite : … » ; la résistance seulement ;
+   - « Dernières 15 secondes » à la fin d'un effort de 2 min et plus ; la mi-séance ; la fin.
+   Le partenaire (Antoine ou Sylvie) commente, juste après l'annonceur :
+   - au départ, à l'annonce d'un bloc d'effort (côte ou non), au départ d'un effort ou d'un sprint ;
+   - dans un bloc répété : mi-bloc, avant-dernier, dernier, et parfois au départ d'une répétition ;
+   - à la fin d'un bloc d'effort, en récupération, pendant les longs efforts, conseils de forme ;
+   - à la fin de la séance.
+   Les bips 3-2-1 et le bip de départ, toujours. */
 function debutSegment(i) {
   const { segs, blocs, dernierEffort } = etat.seance;
   const s = segs[i];
@@ -281,35 +275,27 @@ function debutSegment(i) {
   anim.cible = poseCible(s);
   if (i > 0 && etat.ecoule - s.debut < 0.5) bipDepart();
 
-  // Une phrase = un mot d'énergie (enregistré si possible) + parfois un message, tirés au hasard.
-  let phrase = '', mot = null;
+  let cat = null;
   if (i > 0 && nouveauBloc) {
-    if (i === dernierEffort && !b.repete) { mot = 'dernier'; phrase = tirer('dernier'); }
-    else if (blocs[prec.bloc].repete) {
-      mot = 'bravo';
-      phrase = joindre(auHasard(0.6) ? tirer('finBloc') : '', s.intensite === 'recup' ? tirer('motRecup') : '');
-    } else if (s.intensite === 'sprint') { mot = 'sprint'; phrase = auHasard(0.5) ? tirer('motSprint') : ''; }
-    else if (estEffort(s)) { mot = 'depart'; phrase = auHasard(0.4) ? tirer('motGo') : ''; }
-    else if (s.intensite === 'recup') { mot = estEffort(prec) ? 'bravo' : 'recup'; phrase = tirer('motRecup'); }
-    else phrase = tirer('motDoux');
     if (s.intensite === 'sprint') sifflet();
-    // pas d'annonce préalable (enchaînement de récupérations) : on donne l'information maintenant
-    if (!etat.annoncees.has(i)) phrase = joindre(phrase, `${s.nom}, ${infosParlees(s, prec)}.`);
-  } else if (!nouveauBloc && b.repete && estEffort(s)) {
-    // dans un bloc : « Dernier ! », « Avant-dernier ! », « Moitié du bloc ! » ; un mot quand la position change
-    const derniere = s.pos === 0 && s.k === s.n;
-    const avantDerniere = s.pos === 0 && s.n >= 4 && s.k === s.n - 1;
-    const moitie = s.pos === 0 && s.n >= 6 && s.n % 2 === 0 && s.k - 1 === s.n / 2;
-    const effPrec = [...segs.slice(b.premier, i)].reverse().find(estEffort);
-    let posture = '';
-    if (prec && estEffort(prec) && s.position === 'debout' && prec.position !== 'debout') posture = tirer('deboutFin');
-    else if (s.position === 'debout' && effPrec && effPrec.position !== 'debout') posture = tirer('debout');
-    // alternance (même rang dans la répétition, posture différente) : on annonce le retour assis
-    else if (effPrec && effPrec.position === 'debout' && effPrec.pos === s.pos) posture = tirer('assis');
-    if (derniere) { mot = 'dernier'; phrase = joindre(auHasard(0.5) ? tirer('dernierRep') : '', posture); }
-    else phrase = joindre(avantDerniere ? tirer('avantDernier') : moitie ? tirer('moitieBloc') : '', posture);
+    if (i === dernierEffort && !b.repete) cat = 'dernier';
+    else if (estEffort(prec) && !estEffort(s)) cat = 'finBloc';
+    else if (s.intensite === 'sprint' && !estMontee(s)) cat = 'sprint';
+    else if (estEffort(s)) cat = estMontee(prec) && !estMontee(s) ? 'platDescente' : 'departEffort';
+    // pas d'annonce préalable (enchaînement de récupérations) : l'annonceur donne l'information maintenant
+    if (!etat.annoncees.has(i)) coach.dire(`${s.nom}, ${infosParlees(s, prec)}.`, { ton: tonSegment(s), prioritaire: true });
+  } else if (!nouveauBloc && b.repete && estEffort(s) && s.pos === 0) {
+    // dans un bloc : le partenaire marque la moitié, l'avant-dernier et le dernier
+    const derniere = s.k === s.n;
+    const avantDerniere = s.n >= 4 && s.k === s.n - 1;
+    const moitie = s.n >= 6 && s.n % 2 === 0 && s.k - 1 === s.n / 2;
+    if (s.intensite === 'sprint') sifflet();
+    if (derniere) cat = 'dernier';
+    else if (avantDerniere) cat = 'avantDernier';
+    else if (moitie) cat = 'miBloc';
+    else if (auHasard(0.25)) cat = s.intensite === 'sprint' && !estMontee(s) ? 'sprint' : 'departEffort';
   }
-  if (phrase || mot) coach.dire(phrase, { ton: tonSegment(s), prioritaire: true, energie: mot });
+  if (cat) partenaire.dire(cat);
   if (nouveauBloc && i > 0) banniere(s.message || `${nomBlocEcran(b)} · ${resumeEcran(s)}`);
 }
 
@@ -337,6 +323,7 @@ function gererTemps() {
       etat.annoncees.add(i + 1);
       const bs = blocDe(suiv);
       coach.dire(`${tirer('prochaine')} ${nomBlocParle(bs)}. ${majuscule(infosParlees(suiv, s))}.`, { ton: tonSegment(suiv) });
+      if (estEffort(suiv)) partenaire.dire(estMontee(suiv) ? 'cote' : 'avantBloc');
       banniere(`Ensuite : ${nomBlocEcran(bs)} · ${resumeEcran(suiv)}`, Math.max(3, suiv.debut - etat.ecoule));
     }
   }
@@ -354,22 +341,29 @@ function gererTemps() {
   if (estEffort(s) && (!suiv || !estEffort(suiv)) && reste <= 15 && reste > 13 && une('d15')) {
     let debutEffort = s.debut;
     for (let j = i - 1; j >= 0 && estEffort(segs[j]); j--) debutEffort = segs[j].debut;
-    if (s.fin - debutEffort >= 120 && !coach.parle()) coach.dire(tirer('derniere15'), { ton: 'motive', energie: auHasard(0.5) ? 'tienbon' : null });
+    if (s.fin - debutEffort >= 120) {
+      coach.dire(tirer('derniere15'), { ton: 'motive' });
+      partenaire.dire('finEffort');
+    }
   }
 
-  // Conseils de forme : segments seuls d'au moins 45 s, ou de 2 min et plus dans un bloc ;
-  // jamais près d'une annonce
+  // Commentaires du partenaire sur les étapes d'au moins 45 s : une première fois après 15 s,
+  // puis toutes les 60 s pendant un effort (en alternant conseil et encouragement) et toutes les 90 s
+  // ailleurs ; dans un bloc répété, seulement sur les étapes de 2 min et plus (une fois sur deux en récup).
+  // Jamais près d'une annonce. Le message propre à une étape (séance chargée) est dit par l'annonceur.
   const seul = !b.repete || s.duree >= 120;
-  if (seul && s.duree >= 45 && dans >= 15 && reste > delai + 8 && une('conseil0')) {
-    const c = (s.k > 1 ? '' : s.message) || tirer(contexteConseil(s));
-    coach.dire(c, { ton: tonSegment(s) });
-    banniere(c);
-  }
-  const n = Math.floor((dans - 15) / 150);
-  if (seul && n >= 1 && reste > delai + 15 && une(`conseil${n}`)) {
-    const c = tirer(Math.random() < 0.3 ? 'general' : contexteConseil(s));
-    coach.dire(c, { ton: tonSegment(s) });
-    banniere(c);
+  const pas = estEffort(s) ? 60 : 90;
+  const n = Math.floor((dans - 15) / pas);
+  if (s.duree >= 45 && dans >= 15 && reste > delai + 8 && une(`com${n}`)) {
+    if (n === 0 && s.message && !(s.k > 1)) {
+      coach.dire(s.message, { ton: tonSegment(s) });
+      banniere(s.message);
+    } else if (s.intensite === 'recup') {
+      if (n === 0 && (seul || auHasard(0.5))) partenaire.dire('recup');
+      else if (seul && n > 0) partenaire.dire('conseil');
+    } else if (seul) {
+      partenaire.dire(estEffort(s) && n % 2 === 1 ? 'longEffort' : 'conseil');
+    }
   }
 
   // Mi-parcours, à un moment calme
@@ -466,6 +460,7 @@ function majInterface() {
 function boucle(ts) {
   const dt = etat.tsPrec == null ? 0 : Math.min(0.1, (ts - etat.tsPrec) / 1000);
   etat.tsPrec = ts;
+  partenaire.tic();
   if (etat.mode === 'decompte') {
     etat.decompteReste -= dt;
     const n = Math.ceil(etat.decompteReste);
@@ -752,6 +747,7 @@ function remplirTenue() {
     localStorage.setItem(CLE.silhouette, ss.value);
     localStorage.setItem(CLE.cheveux, sc.value);
     dessinerApercuTenue();
+    majPartenaire();
   };
   for (const sel of [st, sp, ss, sc]) sel.addEventListener('change', appliquer);
   appliquer();
@@ -907,30 +903,36 @@ $('choix-voix').addEventListener('change', (e) => {
 $('tester-voix').addEventListener('click', () => {
   initAudio();
   bipCompte();
-  coach.dire('Je vais te guider pendant ta séance. On y va quand tu veux.', { ton: 'motive', prioritaire: true, force: true, energie: 'depart' });
+  coach.dire("Voici l'annonceur : il décrit ta séance. Ton partenaire roule avec toi.", { prioritaire: true, force: true });
+  partenaire.dire('departSeance', { force: true });
 });
 
-// Encouragements enregistrés (s'il y en a) : une voix, le mélange, ou la voix du téléphone.
-function remplirEnergie() {
-  const voix = enregistrements.voixDisponibles();
-  $('ligne-energie').classList.toggle('cache', !voix.length);
-  if (!voix.length) return;
-  const sel = $('choix-energie');
-  sel.innerHTML = '';
-  if (voix.length > 1) sel.add(new Option('Mélange des voix', 'melange'));
-  for (const v of voix) sel.add(new Option(majuscule(v), v));
-  sel.add(new Option('Voix du téléphone', 'aucune'));
-  const memo = localStorage.getItem(CLE.voixEnergie);
-  sel.value = [...sel.options].some((o) => o.value === memo) ? memo : sel.options[0].value;
-  enregistrements.voix = sel.value;
-  enregistrements.prechargerTout();
+// Partenaire : la voix suit la silhouette (homme : Antoine, femme : Sylvie) ; on peut le faire taire.
+const NOMS_PARTENAIRE = { antoine: 'Antoine', sylvie: 'Sylvie' };
+function majPartenaire() {
+  const v = tenue.silhouette === 'femme' ? 'sylvie' : 'antoine';
+  enregistrements.changerVoix(v);
+  texte($('nom-partenaire'), NOMS_PARTENAIRE[v]);
 }
-$('choix-energie').addEventListener('change', (e) => {
-  enregistrements.voix = e.target.value;
-  localStorage.setItem(CLE.voixEnergie, e.target.value);
-  enregistrements.prechargerTout();
+partenaire.actif = localStorage.getItem(CLE.partenaire) !== '0';
+$('avec-partenaire').checked = partenaire.actif;
+$('avec-partenaire').addEventListener('change', (e) => {
+  partenaire.actif = e.target.checked;
+  localStorage.setItem(CLE.partenaire, partenaire.actif ? '1' : '0');
 });
-remplirEnergie();
+// Ce que dit le partenaire s'affiche aussi dans le bandeau (pendant la séance).
+partenaire.surParole = (t) => { if (etat.mode === 'course') banniere(`💬 ${t}`, 4); };
+
+// Fin : combien de commentaires ont été joués (enregistrés ou par la voix du téléphone).
+function afficherBilanPartenaire() {
+  const { joues, auTelephone } = partenaire;
+  const el = $('fin-partenaire');
+  el.classList.toggle('cache', !joues && !auTelephone);
+  const nom = NOMS_PARTENAIRE[enregistrements.voix];
+  texte(el, `${nom} : ${joues} commentaire${joues > 1 ? 's' : ''} enregistré${joues > 1 ? 's' : ''}`
+    + (auTelephone ? ` · ${auTelephone} avec la voix du téléphone` : ''));
+}
+
 $('fichier-json').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;

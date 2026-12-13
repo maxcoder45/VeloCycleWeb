@@ -1,13 +1,11 @@
 'use strict';
 /* Module de l'appareil : vélo de route.
-   Terrains, conseils de forme, tenue du cycliste et animation (Canvas 2D).
+   Terrains (le décor du partenaire), tenue du cycliste et animation (Canvas 2D).
    Un autre appareil (rameur, elliptique, tapis) fournirait un fichier du même modèle. */
 
 const APPAREIL = {
   id: 'velo',
   nom: 'Vélo',
-  unite: 'RPM',
-  cadenceDefaut: 85,
   delaiAnnonce: 10, // secondes : annonce de l'étape suivante avant le changement
   terrains: {
     'plat':         { nom: 'Plat',         pente: 0,  resistance: 3 },
@@ -18,150 +16,28 @@ const APPAREIL = {
   },
   // Consignes pour chaque niveau d'intensité (séances types, Personnaliser).
   niveaux: {
-    facile:    { effort: 3,  resistance: 3, cadence: [85, 95],   terrain: 'plat' },
-    soutenu:   { effort: 5,  resistance: 5, cadence: [85, 95],   terrain: 'faux-plat' },
-    difficile: { effort: 8,  resistance: 7, cadence: [85, 95],   terrain: 'faux-plat' },
-    max:       { effort: 10, resistance: 6, cadence: [100, 110], terrain: 'plat' },
+    facile:    { effort: 3,  resistance: 3, terrain: 'plat' },
+    soutenu:   { effort: 5,  resistance: 5, terrain: 'faux-plat' },
+    difficile: { effort: 8,  resistance: 7, terrain: 'faux-plat' },
+    max:       { effort: 10, resistance: 6, terrain: 'plat' },
   },
   recups: {
-    facile:  { effort: 2, resistance: 2, cadence: [75, 85], terrain: 'plat' },
-    soutenu: { effort: 5, resistance: 4, cadence: [85, 95], terrain: 'plat' },
-  },
-  // Variante debout d'un effort : en côte, un cran de résistance de plus, cadence plus basse.
-  debout: (seg) => ({ position: 'debout', terrain: 'montee', resistance: Math.min(10, seg.resistance + 1), cadence: [70, 80] }),
-  // Conseils de forme, par contexte (tirés au hasard, sans répéter les plus récents).
-  conseils: {
-    plat: [
-      'Épaules basses, loin des oreilles.',
-      "Coudes vers l'intérieur, légèrement fléchis.",
-      'Relâche ta prise sur le guidon.',
-      'Regarde devant, allonge la nuque.',
-      'Poitrine ouverte, respire.',
-      'Nombril vers la colonne, engage le centre.',
-      'Dos long et plat.',
-      'Pousse dans les talons, pieds à plat.',
-      'Genoux bien alignés, comme sur des rails.',
-      'Pédale en cercle : pousse et tire.',
-      'Desserre les orteils.',
-    ],
-    effort: [
-      'Fixe le bassin, zéro rebond.',
-      'Poids dans les jambes, pas sur les mains.',
-      'Nombril vers la colonne, engage le centre.',
-      "Trouve ta zone inconfortable, c'est là que tu progresses.",
-      'Ne pense pas à la fin, reste dans ce coup de pédale.',
-      'Fais confiance à ton entraînement, tiens bon !',
-      "C'est difficile, mais tu es capable !",
-      "Respire avec le coup de pédale.",
-      "Les épaules restent basses, même quand ça brûle.",
-      "C'est là que ça se passe, reste avec moi !",
-      "Ça brûle ? C'est normal, c'est le progrès.",
-      "Garde ta cadence, ne lâche pas le rythme.",
-      "Mains légères, jambes lourdes.",
-    ],
-    montee: [
-      'Ancre-toi dans la selle, pousse avec les fessiers.',
-      'Fixe le bassin, zéro rebond.',
-      'Poids dans les jambes, pas sur les mains.',
-      'Dos long, poitrine ouverte, respire.',
-      "C'est difficile, mais tu es capable !",
-      'Ne pense pas à la fin, reste dans ce coup de pédale.',
-      "Grosse côte, petits pas : garde la cadence régulière.",
-      "Pousse vers le bas, tire vers le haut.",
-      "La côte finit toujours par finir !",
-      "Respire profondément, la montée se gère.",
-    ],
-    debout: [
-      'Hanches au-dessus de la selle.',
-      "Debout sur les pédales, hanches vers l'arrière.",
-      'Poids dans les jambes, pas sur les mains.',
-      'Regarde devant, allonge la nuque.',
-      'Genoux bien alignés, comme sur des rails.',
-      "Laisse le vélo se balancer un peu sous toi.",
-      "Le centre engagé, pas de rebond.",
-      "Respire, garde les bras souples.",
-    ],
-    sprint: [
-      'Garde la cadence, lâche rien !',
-      'Un coup de pédale de plus à chaque seconde !',
-      'Fixe le bassin, zéro rebond.',
-      'Coudes fléchis, épaules basses.',
-      'Haut du corps calme, tout dans les jambes.',
-      "Jambes rapides, haut du corps immobile !",
-      "Tout dans les jambes, rien dans les épaules !",
-      "Plus vite, plus vite !",
-      "Tu voles, là !",
-    ],
-    recup: [
-      'Scanne ta posture, de la tête aux pieds.',
-      "Souffle fort, prends une gorgée d'eau.",
-      "Une gorgée d'eau, garde les jambes en mouvement.",
-      'Détends la mâchoire, relâche le front.',
-      'Laisse redescendre le cœur.',
-      'Épaules basses, loin des oreilles.',
-      "Profites-en, tu l'as mérité.",
-      "Laisse tomber les épaules, secoue les mains.",
-      "Respire lentement, ça va revenir.",
-      "Prépare-toi mentalement pour le prochain.",
-    ],
-    echauffement: [
-      'Commence léger, réveille tes jambes.',
-      'Laisse ta journée à la porte, ce moment-là est pour toi.',
-      'Vérifie tes sangles, genoux alignés.',
-      'Inspire par le nez, expire par la bouche.',
-      'Pédale en cercle : pousse et tire.',
-      "Monte la cadence petit à petit.",
-      "Réveille les hanches, les genoux, les chevilles.",
-      "On construit le moteur, tranquillement.",
-    ],
-    calme: [
-      'Enlève la résistance, laisse tourner les jambes.',
-      'Ralentis le souffle, fais redescendre le cœur.',
-      'Scanne ta posture, de la tête aux pieds.',
-      'Détends la mâchoire, relâche les épaules.',
-      "Bravo pour ta séance, laisse le corps se détendre.",
-      "Respire lentement, longue expiration.",
-      "Garde les jambes en mouvement, sans effort.",
-    ],
-    cardio: [
-      'Inspire par le nez, expire fort par la bouche.',
-      'Épaules basses, loin des oreilles.',
-      'Relâche ta prise sur le guidon.',
-      'Dos long et plat.',
-      'Pédale en cercle : pousse et tire.',
-      'Genoux bien alignés, comme sur des rails.',
-      'Détends la mâchoire, relâche le front.',
-      "Une gorgée d'eau, garde les jambes en mouvement.",
-      'Scanne ta posture, de la tête aux pieds.',
-      'Ne pense pas à la fin, reste dans ce coup de pédale.',
-    ],
+    facile:  { effort: 2, resistance: 2, terrain: 'plat' },
+    soutenu: { effort: 5, resistance: 4, terrain: 'plat' },
   },
 };
 
-function contexteConseil(s) {
-  if (s.libre) return 'cardio';
-  if (s.nom.startsWith('Échauffement')) return 'echauffement';
-  if (s.nom.startsWith('Retour au calme')) return 'calme';
-  if (s.position === 'debout') return 'debout';
-  if (s.intensite === 'sprint') return 'sprint';
-  if (s.intensite === 'recup') return 'recup';
-  if (s.terrain.startsWith('montee')) return 'montee';
-  if (s.intensite === 'effort') return 'effort';
-  return 'plat';
-}
+// Version courte pour l'écran (« Résistance 8 »)
+const resumeEcran = (s) => (s.libre ? 'à ton rythme' : `Résistance ${s.resistance}`);
 
-// Posture pour la voix : seulement « debout » (la prise des mains est au choix du cycliste).
-function postureParlee(s) {
-  return s.position === 'debout' && !s.libre ? 'debout' : '';
-}
-// Version courte pour l'écran (« debout · R8 · 70–80 »)
-function resumeEcran(s) {
-  if (s.libre) return 'à ton rythme';
-  const p = [];
-  if (s.position === 'debout') p.push('debout');
-  p.push(`R${s.resistance}`);
-  p.push(s.cadence[0] === s.cadence[1] ? `${s.cadence[0]}` : `${s.cadence[0]}–${s.cadence[1]}`);
-  return p.join(' · ');
+// Le partenaire roule à sa façon : il se lève dans les côtes dures, et sa cadence suit l'effort et le relief.
+// (Ce n'est pas une consigne : le cycliste fait comme il veut.)
+const partenaireDebout = (s) => !s.libre && s.terrain.startsWith('montee') && s.effort >= 7;
+function cadencePartenaire(s) {
+  if (s.libre) return 85;
+  const base = { recup: 75, endurance: 86, effort: 92, sprint: 114 }[s.intensite] || 85;
+  const relief = { 'faux-plat': -4, montee: -14, 'montee-raide': -20, descente: -10 }[s.terrain] || 0;
+  return base + relief;
 }
 
 // Tenue : tout sauf le maillot, qui suit l'intensité.
@@ -207,7 +83,7 @@ const L = { cuisse: 52, tibia: 47, bras: 31, avantBras: 30, tronc: 50, manivelle
 const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
 
 function poseCible(s) {
-  const debout = s.position === 'debout';
+  const debout = partenaireDebout(s);
   // assis : genou à environ 150° en bas du coup de pédale, coudes à environ 150° (bras presque tendus)
   let hx = -22, hy = -86, allonge = 0.97; // allonge : distance épaule-main / longueur du bras tendu
   if (debout) { hx = 2; hy = -87; allonge = 0.95; }
@@ -222,7 +98,7 @@ function poseCible(s) {
     pente: APPAREIL.terrains[s.terrain].pente,
     couleur: hexVersRgb(COULEURS[s.intensite]),
     sprint: s.intensite === 'sprint' ? 1 : 0,
-    rpm: (s.cadence[0] + s.cadence[1]) / 2,
+    rpm: cadencePartenaire(s),
   };
 }
 
