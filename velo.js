@@ -272,13 +272,40 @@ function dessinerVelo() {
   dessinerPiece('guidon-velo', VELO.tete);
 }
 
+// Balancement du vélo en danseuse : vu de profil, le vélo qui penche à gauche puis à droite paraît
+// s'écraser un peu (deux fois par tour de pédale) et bascule à peine. Le cycliste, lui, reste stable.
+const balancement = { sy: 1, r: 0 };
+const BASCULE = [10, SOL]; // le vélo bascule autour du sol, entre les roues
+function regler(debout, angle) {
+  const penche = debout * 0.28 * Math.sin(angle);   // inclinaison latérale (rad), une fois par tour
+  balancement.sy = Math.cos(penche);
+  balancement.r = debout * 0.014 * Math.sin(angle);
+}
+function versVelo([x, y]) { // point du vélo → point de la scène, balancement compris
+  const [ox, oy] = BASCULE, { sy, r } = balancement;
+  return versMonde([ox, oy], r, [x - ox, (y - oy) * sy]);
+}
+function dansLeVelo(dessin) {
+  const [ox, oy] = BASCULE, { sy, r } = balancement;
+  g.save();
+  g.translate(ox, oy);
+  g.rotate(r);
+  g.scale(1, sy);
+  g.translate(-ox, -oy);
+  dessin();
+  g.restore();
+}
+
 function dessinerJambe(hanche, angle, proche, sil) {
   const f = proche ? 1 : 0.62;
-  const pedale = [L.manivelle * Math.cos(angle), L.manivelle * Math.sin(angle)];
-  dessinerPiece('manivelle-velo', [0, 0], angle, { f });
-  dessinerPiece('pedale-velo', pedale, 0, { f });
+  const pedaleVelo = [L.manivelle * Math.cos(angle), L.manivelle * Math.sin(angle)];
+  dansLeVelo(() => {
+    dessinerPiece('manivelle-velo', [0, 0], angle, { f });
+    dessinerPiece('pedale-velo', pedaleVelo, 0, { f });
+  });
+  const pedale = versVelo(pedaleVelo);
   // la plante du pied sur la pédale ; la cheville bouge : talon plus bas en poussée (avant), plus haut en tirant
-  const phi = 0.2 - 0.25 * Math.cos(angle);
+  const phi = 0.2 - 0.25 * Math.cos(angle) + balancement.r;
   const soulier = 'chaussure-' + sil;
   const chevilleCible = versMonde(pedale, phi, pivot(soulier, 'chaussure-pedale').map((v) => -v));
   const genou = ik(hanche[0], hanche[1], chevilleCible[0], chevilleCible[1], L.cuisse, L.tibia, -1);
@@ -305,7 +332,8 @@ function dessinerCycliste(angle) {
     p.hx + roule * Math.sin(angle * 2) - v.fatigue * 1.2,
     p.hy + roule * Math.cos(angle * 2) + souffle * (0.4 + 0.5 * essouffle) + v.fatigue * 1.5,
   ];
-  const main = [p.mx, p.my];
+  regler(vivant ? p.debout : 0, angle);
+  const main = versVelo([p.mx, p.my]); // les mains suivent le guidon
   const sil = tenue.silhouette === 'femme' ? 'femme' : 'homme';
   const pm = pivot('avant-bras-' + sil, 'main'); // de coude à main (prise), plus long que coude-poignet
   const avantBras = Math.hypot(pm[0], pm[1]);
@@ -324,7 +352,7 @@ function dessinerCycliste(angle) {
   const centreTete = [cou[0] - decal[0], cou[1] - decal[1]];
 
   dessinerJambe(hanche, angle + Math.PI, false, sil); // jambe éloignée
-  dessinerVelo();
+  dansLeVelo(dessinerVelo);
   if (sil === 'femme') dessinerQueueDeCheval(centreTete, rotTete);
   dessinerPiece('tronc-' + sil, hanche, aTronc, { maillot });
   dessinerPiece('fessier-' + sil, hanche, aTronc);
