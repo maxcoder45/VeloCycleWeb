@@ -183,8 +183,6 @@ body.masque .col-droite { display: none; }
 .onglets button.choisi { background: #26324f; color: var(--texte); }
 .ligne-cadre { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; }
 .ligne-cadre .segmente button { padding: .45em .8em; }
-.surprise { display: flex; gap: 6px; align-items: stretch; }
-.surprise select { padding: .4em; }
 .rouge { color: #ff5a5a; }
 .bleu { color: #5aa2ff; }
 .perso { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; background: #121a2d; border-radius: 12px; padding: 10px; }
@@ -207,8 +205,7 @@ body.libre #cadence { font-size: min(7vh, 3vw); white-space: normal; }
 .choix-duree:has(#choix-duree) { flex: 1 1 100%; }
 .ligne-boutons { flex-wrap: wrap; }
 .ligne-boutons .principal { flex: 1 1 150px; }
-.surprise { flex: 1 1 auto; }
-.surprise button { flex: 1; }
+#surprise { flex: 1 1 auto; }
 
 /* V2.5 : ceinture cardio */
 .ligne-cardio { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

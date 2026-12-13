@@ -77,7 +77,7 @@ Sans enregistrements, la voix du téléphone dit les mêmes mots. À l'accueil, 
 - Niveaux d'intensité : Facile (effort 1-4), Soutenu (5-6), Difficile (7-8), Max (9-10).
 - Séances types : efforts de 1 min en alternance assis / debout ; de 3 à 5 min, la dernière minute debout ; sprints de 30 s assis.
 - **Échauffement** 10 min ou 0, **retour au calme** 5 min ou 0, pour toutes les séances. La durée choisie est celle du corps de la séance ; le total est affiché.
-- **Surprends-moi** en 10 à 60 min, échauffement et retour au calme compris : un intervalle au hasard (jamais le cardio) ; les séances types gardent leur forme, avec au moins 3 répétitions.
+- **🎲 Surprends-moi** (dans la liste des séances, ou le bouton du même nom) en 10 à 60 min, échauffement et retour au calme compris (« Durée totale ») ; le bouton devient « 🎲 Une autre » pour tirer une autre séance : un intervalle au hasard (jamais le cardio) ; les séances types gardent leur forme, avec au moins 3 répétitions.
 - **Sans voix (bips seulement)** et **Programme masqué** (pas de liste des étapes : la scène prend la place).
 - Silhouette homme (maillot) ou femme (camisole, queue de cheval, couleur des cheveux), tenue (9 palettes) et teint, mémorisés ; le haut prend la couleur de l'intensité. Casque aérodynamique.
 - Conçue pour Chrome sur Android : un avertissement s'affiche une fois sur les autres appareils.

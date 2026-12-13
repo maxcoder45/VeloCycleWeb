@@ -249,7 +249,7 @@ function finir(complete) {
     cloche();
     coach.dire(tirer('fin'), { ton: 'doux', energie: 'fin' });
   }
-  const nomSeance = etat.masque && choix.surprise ? 'Séance surprise' : etat.seance.nom;
+  const nomSeance = etat.masque && estSurprise() ? 'Séance surprise' : etat.seance.nom;
   $('fin-titre').textContent = complete ? 'Séance terminée 🎉' : 'Séance arrêtée';
   $('fin-detail').textContent = complete
     ? `${nomSeance} · ${fmt(etat.seance.total)}`
@@ -524,10 +524,12 @@ function memoriserChoix() {
 // Durées offertes pour la séance affichée (aucune pour une séance à durée fixe)
 function dureesOffertes() {
   if (choix.type === 'cardio') return DUREES_CARDIO;
+  if (choix.gabarit === 'surprise') return DUREES_SURPRISE;
   return GABARITS[choix.gabarit]?.durees || [];
 }
 function dureeChoisie() {
   if (choix.type === 'cardio') return choix.dureeCardio;
+  if (choix.gabarit === 'surprise') return choix.dureeSurprise;
   const l = dureesOffertes();
   const d = choix.durees[choix.gabarit];
   return l.includes(d) ? d : l[Math.min(2, l.length - 1)];
@@ -537,6 +539,7 @@ function remplirChoixSeance() {
   const sel = $('choix-gabarit');
   sel.innerHTML = '';
   const groupe = (titre) => { const g = document.createElement('optgroup'); g.label = titre; sel.appendChild(g); return g; };
+  sel.appendChild(new Option('🎲 Surprends-moi', 'surprise'));
   const g1 = groupe('Intervalles courts');
   for (const id of ['40-20', 'tabata']) g1.appendChild(new Option(GABARITS[id].nom, id));
   const g2 = groupe('Séances types');
@@ -546,6 +549,7 @@ function remplirChoixSeance() {
   if (localStorage.getItem(CLE.seance)) g3.appendChild(new Option('Ma séance (fichier JSON)', 'fichier'));
   if (![...sel.options].some((o) => o.value === choix.gabarit)) choix.gabarit = '40-20';
   sel.value = choix.gabarit;
+  if (choix.gabarit === 'surprise' && !choix.surprise) choix.surprise = nouvelleSurprise();
   // Personnaliser
   const remplir = (id, valeurs, texteDe) => {
     const el = $(id);
@@ -556,14 +560,13 @@ function remplirChoixSeance() {
   remplir('perso-recup', PERSO_RECUPS, dureeCourte);
   remplir('perso-nivEffort', Object.keys(NIVEAUX), (v) => NIVEAUX[v]);
   remplir('perso-nivRecup', Object.keys(APPAREIL.recups), (v) => NIVEAUX[v]);
-  // Surprends-moi : temps disponible, échauffement et retour au calme compris
-  remplir('duree-surprise', DUREES_SURPRISE, (m) => `en ${m} min`);
 }
 
 // Construit le JSON de la séance choisie.
 function jsonChoisi() {
   const cadre = { echauf: choix.echauf ? ECHAUFFEMENT : 0, calme: choix.calme ? RETOUR_CALME : 0 };
-  if (choix.surprise) {
+  if (estSurprise()) {
+    if (!choix.surprise) choix.surprise = nouvelleSurprise();
     const json = fabriquerSurprise(choix.surprise.minutes, choix.surprise.graine, cadre.echauf, cadre.calme);
     if (!json) throw new Error('Aucune séance ne tient dans ce temps.');
     return json;
@@ -584,7 +587,11 @@ function majChoixSeance() {
   const cardio = choix.type === 'cardio';
   for (const b of $('onglets').children) b.classList.toggle('choisi', b.dataset.type === choix.type);
   $('ligne-seance').classList.toggle('cache', cardio);
-  $('bloc-surprise').classList.toggle('cache', cardio);
+  const surprise = estSurprise();
+  $('surprise').classList.toggle('cache', cardio);
+  $('surprise').textContent = surprise ? '🎲 Une autre' : '🎲 Surprends-moi';
+  // Surprends-moi : temps disponible, échauffement et retour au calme compris
+  $('titre-duree').textContent = surprise ? 'Durée totale' : 'Durée';
   // durées
   const l = dureesOffertes();
   const seg = $('choix-duree');
@@ -592,10 +599,11 @@ function majChoixSeance() {
   for (const m of l) {
     const b = document.createElement('button');
     b.textContent = `${m} min`;
-    b.classList.toggle('choisi', !choix.surprise && m === dureeChoisie());
+    b.classList.toggle('choisi', m === dureeChoisie());
     b.addEventListener('click', () => {
-      if (cardio) choix.dureeCardio = m; else choix.durees[choix.gabarit] = m;
-      choix.surprise = null;
+      if (cardio) choix.dureeCardio = m;
+      else if (surprise) { choix.dureeSurprise = m; choix.surprise = nouvelleSurprise(choix.surprise?.graine); }
+      else choix.durees[choix.gabarit] = m;
       memoriserChoix();
       majChoixSeance();
     });
@@ -603,7 +611,7 @@ function majChoixSeance() {
   }
   $('ligne-duree').classList.toggle('cache', !l.length);
   // Personnaliser
-  const perso = !cardio && choix.gabarit === 'perso' && !choix.surprise;
+  const perso = !cardio && choix.gabarit === 'perso';
   $('perso').classList.toggle('cache', !perso);
   if (perso) {
     $('perso-n').textContent = String(choix.perso.n);
@@ -613,7 +621,6 @@ function majChoixSeance() {
   for (const [id, on] of [['choix-echauf', choix.echauf], ['choix-calme', choix.calme]]) {
     for (const b of $(id).children) b.classList.toggle('choisi', (b.dataset.v === '1') === on);
   }
-  $('duree-surprise').value = String(choix.dureeSurprise);
 
   $('seance-erreur').classList.add('cache');
   try {
@@ -641,7 +648,7 @@ function titreSeance(s) {
 function afficherSeance() {
   const s = etat.seance;
   if (!s) return;
-  const surprise = Boolean(choix.surprise);
+  const surprise = estSurprise();
   if (etat.masque && surprise) $('seance-nom').textContent = `Séance surprise · ${choix.surprise.minutes} min`;
   else {
     titreSeance(s);
@@ -679,8 +686,15 @@ function erreurSeance(msg) {
   $('seance-erreur').classList.remove('cache');
 }
 
+// Une séance surprise : même graine pour garder le tirage en changeant la durée, sinon un nouveau tirage.
+const estSurprise = () => choix.type !== 'cardio' && choix.gabarit === 'surprise';
+const nouvelleSurprise = (graine) => ({ graine: graine || 1 + Math.floor(Math.random() * 1e9), minutes: choix.dureeSurprise });
+// Bouton « Surprends-moi » : passe à la séance surprise ; une fois dessus, « Une autre » tire une autre séance.
 function surprendsMoi() {
-  choix.surprise = { graine: 1 + Math.floor(Math.random() * 1e9), minutes: choix.dureeSurprise };
+  choix.gabarit = 'surprise';
+  choix.surprise = nouvelleSurprise();
+  $('choix-gabarit').value = 'surprise';
+  memoriserChoix();
   majChoixSeance();
 }
 
@@ -787,21 +801,15 @@ $('entrainement').addEventListener('contextmenu', (e) => e.preventDefault());
    ============================================================ */
 $('commencer').addEventListener('click', demarrer);
 $('surprise').addEventListener('click', surprendsMoi);
-$('duree-surprise').addEventListener('change', (e) => {
-  choix.dureeSurprise = Number(e.target.value);
-  memoriserChoix();
-  if (choix.surprise) surprendsMoi();
-});
 $('choix-gabarit').addEventListener('change', (e) => {
   choix.gabarit = e.target.value;
-  choix.surprise = null;
+  choix.surprise = choix.gabarit === 'surprise' ? nouvelleSurprise() : null;
   memoriserChoix();
   majChoixSeance();
 });
 for (const b of $('onglets').children) {
   b.addEventListener('click', () => {
     choix.type = b.dataset.type;
-    choix.surprise = null;
     memoriserChoix();
     majChoixSeance();
   });

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d1322">
 <title>Vélo coach</title>
-<link rel="stylesheet" href="style.css?v=2.7">
+<link rel="stylesheet" href="style.css?v=2.7.1">
 </head>
 <body>
 
@@ -24,7 +24,7 @@
             <select id="choix-gabarit"></select>
           </label>
           <div class="choix-duree" id="ligne-duree">
-            <span class="petit">Durée</span>
+            <span class="petit" id="titre-duree">Durée</span>
             <div class="segmente" id="choix-duree"></div>
           </div>
         </div>
@@ -67,10 +67,7 @@
           <label class="case"><input type="checkbox" id="masque"> Programme masqué</label>
         </div>
         <div class="ligne-boutons">
-          <div class="surprise" id="bloc-surprise">
-            <button id="surprise" class="secondaire">🎲 Surprends-moi</button>
-            <select id="duree-surprise" aria-label="Temps disponible"></select>
-          </div>
+          <button id="surprise" class="secondaire">🎲 Surprends-moi</button>
           <button id="commencer" class="principal" disabled>Commencer</button>
         </div>
       </div>
@@ -210,13 +207,13 @@
 
 <div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
 
-<script src="energie.js?v=2.7"></script>
-<script src="voix/manifeste.js?v=2.7"></script>
-<script src="moteur.js?v=2.7"></script>
-<script src="pieces.js?v=2.7"></script>
-<script src="velo.js?v=2.7"></script>
-<script src="gabarits.js?v=2.7"></script>
-<script src="cardio.js?v=2.7"></script>
-<script src="app.js?v=2.7"></script>
+<script src="energie.js?v=2.7.1"></script>
+<script src="voix/manifeste.js?v=2.7.1"></script>
+<script src="moteur.js?v=2.7.1"></script>
+<script src="pieces.js?v=2.7.1"></script>
+<script src="velo.js?v=2.7.1"></script>
+<script src="gabarits.js?v=2.7.1"></script>
+<script src="cardio.js?v=2.7.1"></script>
+<script src="app.js?v=2.7.1"></script>
 </body>
 </html>
