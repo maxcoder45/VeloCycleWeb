@@ -32,7 +32,7 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=si
 ## Voix enregistrées (edge-tts)
 Les mots d'énergie peuvent être dits par des voix neuronales enregistrées (Sylvie et Antoine, français du Canada), plus vivantes que la voix du téléphone. Les consignes (résistance, cadence) restent dites par la voix du téléphone, juste après le mot enregistré. À lancer sur un ordinateur relié à Internet :
 ```
-pip install edge-tts
+python3 -m pip install edge-tts      # avec le même Python que la ligne suivante
 python3 outils/generer_voix.py              # les deux voix ; --voix sylvie pour une seule
 ```
 Le script crée les MP3 manquants dans `voix/` et réécrit `voix/manifeste.js`. Ensuite : changer le `?v=…` dans `index.html`, puis pousser `voix/`. Après une modification de `energie.js`, le relancer : seuls les nouveaux textes sont créés et les fichiers devenus inutiles sont supprimés.

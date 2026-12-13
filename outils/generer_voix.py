@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Crée les enregistrements des mots d'énergie de la coach avec edge-tts (voix neuronales de Microsoft).
 
-Installation (une seule fois) :   pip install edge-tts
+Installation (une seule fois) :   python3 -m pip install edge-tts
 Utilisation, depuis la racine du dépôt :
     python3 outils/generer_voix.py                     # Sylvie et Antoine (français du Canada)
     python3 outils/generer_voix.py --voix sylvie       # une seule voix
@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import json
 import re
+import sys
 import unicodedata
 from pathlib import Path
 
@@ -62,6 +63,12 @@ async def main():
     for v in voix_choisies:
         if v not in VOIX:
             raise SystemExit(f'Voix inconnue : {v} (connues : {", ".join(VOIX)})')
+
+    try:
+        import edge_tts  # noqa: F401
+    except ImportError:
+        raise SystemExit('Module edge-tts introuvable pour ce Python. Installe-le avec le même Python :\n'
+                         f'    "{sys.executable}" -m pip install edge-tts')
 
     DOSSIER.mkdir(exist_ok=True)
     clips, a_faire = [], []
