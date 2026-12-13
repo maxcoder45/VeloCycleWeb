@@ -79,6 +79,16 @@ const VELO = {
 // Prises sur le guidon de route (vue de côté) : choisies par l'animation, sans valeur de consigne.
 const PRISES = { centre: [52, -71.5], cocottes: [58, -73], bas: [57.5, -57.8] }; // pivots du guidon illustré
 // tibia : du genou à la cheville (le pied ajoute la distance jusqu'à la pédale)
+// Nom de la main illustrée pour la prise la plus proche de la position des mains
+const MAINS = { centre: 'dessus', cocottes: 'cocottes', bas: 'bas' };
+function priseProche(x, y) {
+  let meilleure = 'cocottes', d = Infinity;
+  for (const [nom, [px, py]] of Object.entries(PRISES)) {
+    const e = Math.hypot(px - x, py - y);
+    if (e < d) { d = e; meilleure = nom; }
+  }
+  return MAINS[meilleure];
+}
 const L = { cuisse: 52, tibia: 47, bras: 31, avantBras: 30, tronc: 50, manivelle: 17 };
 const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
 
@@ -118,13 +128,19 @@ const anim = {
     souffleJusqua: 0, // la bouche fait « o » pendant une expiration
     objets: [],       // objets du bord de la route : { nom, x } (x : position sur la route)
     prochainObjet: 0, spectateurs: false,
+    pouce: 0, pouceJusqua: 0, // pouce levé (0 : main au guidon, 1 : pouce en l'air)
   },
 };
+// Le partenaire lâche le guidon une seconde pour un pouce levé (jamais en plein effort).
+function leverLePouce() {
+  if (anim.vie.charge > 0.75 || anim.pose.debout > 0.3) return;
+  anim.vie.pouceJusqua = anim.t + 1.4;
+}
 // Remet le partenaire « frais » au départ d'une séance.
 function reveillerPartenaire(charge = 0.3) {
   Object.assign(anim.vie, {
     charge, fatigue: 0, voix: 0, parle: 0, route: 0, gouttes: [], bouffees: [],
-    objets: [], prochainObjet: 0, spectateurs: false,
+    objets: [], prochainObjet: 0, spectateurs: false, pouce: 0, pouceJusqua: 0,
   });
 }
 
@@ -161,6 +177,8 @@ function majVie(dt, enCours) {
   v.voix += (niveau - v.voix) * (1 - Math.exp(-dt * (niveau > v.voix ? 25 : 8)));
   const parle = niveau > 0.02 || (typeof coach !== 'undefined' && coach.clip) ? 1 : 0;
   v.parle += (parle - v.parle) * (1 - Math.exp(-dt * 5));
+  const pouce = anim.t < v.pouceJusqua ? 1 : 0;
+  v.pouce += (pouce - v.pouce) * (1 - Math.exp(-dt * 7));
   // petites particules façon BD : gouttes de sueur à l'effort, bouffées de souffle en récupération
   for (const q of v.gouttes) { q.vy += 260 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vie -= dt; }
   v.gouttes = v.gouttes.filter((q) => q.vie > 0);
@@ -241,7 +259,7 @@ function dessinerPiece(nom, pos, angle = 0, { ancre = [0, 0], f = 1, maillot = '
       g.globalAlpha = 1;
     }
     if (st.s) {
-      g.globalAlpha = alpha;
+      g.globalAlpha = alpha * (st.so ?? 1);
       g.strokeStyle = foncer(st.s, f);
       g.lineWidth = st.w;
       g.stroke(p);
@@ -348,13 +366,17 @@ function dessinerCycliste(angle) {
   regler(vivant ? p.debout : 0, angle);
   const main = versVelo([p.mx, p.my]); // les mains suivent le guidon
   const sil = tenue.silhouette === 'femme' ? 'femme' : 'homme';
-  const pm = pivot('avant-bras-' + sil, 'main'); // de coude à main (prise), plus long que coude-poignet
-  const avantBras = Math.hypot(pm[0], pm[1]);
+  // la main (pièce à part) tient la prise ; l'avant-bras s'arrête au poignet
+  const prise = priseProche(p.mx, p.my);
+  const echMain = sil === 'femme' ? 0.92 : 1;
+  const poignetPrise = versMonde(main, balancement.r, pivot(`main-${prise}-paume`, 'poignet').map((c) => c * echMain));
+  const pw = pivot('avant-bras-' + sil, 'avantbras-poignet');
+  const avantBras = Math.hypot(pw[0], pw[1]);
   // bras : les coudes plient un peu à chaque coup de pédale quand ça pousse, et davantage avec la fatigue
   const bras = p.allonge + souffle * 0.006 - v.fatigue * 0.03
     + (0.004 + 0.012 * v.charge + 0.01 * p.debout) * Math.sin(angle * 2 + 0.6);
   // l'épaule se place pour que la main atteigne la prise, bras plus ou moins tendus
-  const epaule = ik(hanche[0], hanche[1], main[0], main[1], L.tronc, (L.bras + avantBras) * bras, -1);
+  const epaule = ik(hanche[0], hanche[1], poignetPrise[0], poignetPrise[1], L.tronc, (L.bras + avantBras) * bras, -1);
   const aTronc = angleDe(hanche, epaule);
   // la tête regarde devant (presque à l'horizontale), quelle que soit l'inclinaison du dos
   // quand il parle : hochements de tête au rythme de la voix ; fatigué : la tête tombe un peu
@@ -372,12 +394,28 @@ function dessinerCycliste(angle) {
   dessinerJambe(hanche, angle, true, sil); // jambe proche
   dessinerPiece('tete-' + sil, centreTete, rotTete);
   if (sil === 'homme') dessinerPiece('cheveux-homme', centreTete, rotTete);
+  dessinerPiece('oreille-' + sil, centreTete, rotTete);
   dessinerPiece(`bouche-${boucheDuMoment(v, vivant)}-${sil}`, centreTete, rotTete);
   dessinerPiece('casque-aero', centreTete, rotTete);
-  // bras : la main (au bout de l'avant-bras) tient la prise
-  const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, avantBras, 1);
+  // pouce levé : le poignet quitte le guidon et monte devant la poitrine, une seconde
+  const lev = vivant ? anim.vie.pouce : 0;
+  const haut = [p.mx - 18, p.my - 38];
+  const poignet = lev > 0.001
+    ? [poignetPrise[0] + (haut[0] - poignetPrise[0]) * lev, poignetPrise[1] + (haut[1] - poignetPrise[1]) * lev]
+    : poignetPrise;
+  // bras : épaule → coude → poignet
+  const coude = ik(epaule[0], epaule[1], poignet[0], poignet[1], L.bras, avantBras, 1);
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
-  dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, main) - Math.atan2(pm[1], pm[0]));
+  dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, poignet) - Math.atan2(pw[1], pw[0]));
+  if (lev > 0.5) {
+    dessinerPiece('main-pouce', poignet, 0, { echelle: echMain * 1.2 });
+  } else {
+    // la paume passe derrière le guidon, les doigts devant : ils l'entourent
+    const pos = lev > 0.001 ? [main[0] + poignet[0] - poignetPrise[0], main[1] + poignet[1] - poignetPrise[1]] : main;
+    dessinerPiece(`main-${prise}-paume`, pos, balancement.r, { echelle: echMain });
+    if (lev < 0.05) dansLeVelo(() => dessinerPiece('guidon-velo', VELO.tete));
+    dessinerPiece(`main-${prise}-doigts`, pos, balancement.r, { echelle: echMain });
+  }
   if (vivant) dessinerEffetsBD(centreTete, rotTete, v, sil);
 }
 

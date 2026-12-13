@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-SOURCES = ['femme.svg', 'homme.svg', 'velo.svg', 'decor.svg', 'effets.svg']
+SOURCES = ['femme.svg', 'homme.svg', 'velo.svg', 'decor.svg', 'effets.svg', 'mains.svg']
 NS = '{http://www.w3.org/2000/svg}'
 
 
@@ -77,6 +77,8 @@ def styles(racine):
         if props.get('stroke', 'none') != 'none' and nom != 'pivot-marker':
             s['s'] = props['stroke']
             s['w'] = float(props.get('stroke-width', 1))
+            if 'stroke-opacity' in props:
+                s['so'] = float(props['stroke-opacity'])
         res[nom] = s
     return res
 

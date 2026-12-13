@@ -342,6 +342,8 @@ const partenaire = {
       enregistrements.precharger(cat);
       coach.jouerClip(tampon);
       texte = c.t;
+      // bravo de fin de bloc : souvent, un pouce levé
+      if (cat === 'finBloc' && Math.random() < 0.6 && typeof leverLePouce === 'function') leverLePouce();
       this.joues++;
     } else {
       texte = this.texte(tirerDans(`p-${cat}`, PARTENAIRE[cat], (e) => this.texte(e)));
