@@ -322,7 +322,7 @@ const enregistrements = {
     this.enCours.add(c.f);
     try {
       const r = await fetch(`voix/${c.f}`);
-      if (r.ok) this.tampons.set(c.f, await ctx.decodeAudioData(await r.arrayBuffer()));
+      if (r.ok) this.tampons.set(c.f, sansSilence(await ctx.decodeAudioData(await r.arrayBuffer())));
     } catch (e) { /* fichier absent : la voix du téléphone prendra le relais */ }
     this.enCours.delete(c.f);
   },
@@ -336,6 +336,21 @@ const enregistrements = {
   },
   prechargerTout() { for (const cat of Object.keys(ENERGIE)) this.precharger(cat); },
 };
+
+// Repère le son utile d'un enregistrement : edge-tts ajoute du silence au début et surtout à la fin
+// (fichiers rallongés à 1,9 s), ce qui retarderait la consigne qui suit.
+function sansSilence(tampon) {
+  const d = tampon.getChannelData(0);
+  const seuil = 0.01;
+  let a = 0;
+  let b = d.length - 1;
+  while (a < b && Math.abs(d[a]) < seuil) a++;
+  while (b > a && Math.abs(d[b]) < seuil) b--;
+  const marge = 0.03 * tampon.sampleRate;
+  const debut = Math.max(0, a - marge) / tampon.sampleRate;
+  const fin = Math.min(d.length, b + 3 * marge) / tampon.sampleRate;
+  return { tampon, debut, duree: Math.max(0.05, fin - debut) };
+}
 
 // Un mot d'énergie : l'enregistrement s'il est prêt, sinon son texte pour la voix du téléphone.
 function energie(cat) {
@@ -366,7 +381,7 @@ const coach = {
       if (e.tampon && ctx) {
         initAudio();
         const src = ctx.createBufferSource();
-        src.buffer = e.tampon;
+        src.buffer = e.tampon.tampon;
         src.connect(ctx.destination);
         if (this.clip) { this.attente.push([texte, ton]); return; }
         this.clip = src;
@@ -376,7 +391,7 @@ const coach = {
           if (texte) this.parler(texte, ton);
           for (const [t, tn] of this.attente.splice(0)) this.parler(t, tn);
         };
-        src.start();
+        src.start(0, e.tampon.debut, e.tampon.duree);
         return;
       }
       texte = joindre(e.texte, texte);
