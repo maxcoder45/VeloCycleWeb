@@ -304,10 +304,10 @@ function dessinerVelo() {
   dessinerTransmission(rot);
 }
 // Guidon et levier de frein (sous l'avant de la cocotte) ; redessinés entre la paume et les doigts.
-const LEVIER = [13.6, -7.6]; // point d'attache du levier, dans le repère du guidon
+const LEVIER = [14.8, -8.2], LEVIER_ANGLE = -0.45; // attache à l'avant de la cocotte ; le levier descend devant le cintre
 function dessinerGuidon() {
   dessinerPiece('guidon-velo', VELO.tete);
-  dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]]);
+  dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]], LEVIER_ANGLE);
 }
 // Transmission : plateau (tourne avec les manivelles), pignon (avec la roue), dérailleur, et la chaîne qui défile.
 const PIGNON = VELO.roueArr, DERAILLEUR = [VELO.roueArr[0] + 0.8, VELO.roueArr[1] + 2.2];
@@ -451,7 +451,7 @@ function dessinerCycliste(angle) {
     // sur le dessus ou en bas, les doigts entourent le tube : le guidon passe entre la paume et les doigts ;
     // sur les cocottes, le dos de la main est posé dessus : seul le levier passe sous les doigts
     if (lev < 0.05) dansLeVelo(prise === 'cocottes'
-      ? () => dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]])
+      ? () => dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]], LEVIER_ANGLE)
       : dessinerGuidon);
     dessinerPiece(`main-${prise}-doigts`, pos, balancement.r, { echelle: echMain });
   }
