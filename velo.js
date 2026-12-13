@@ -442,20 +442,26 @@ function dessinerCycliste(angle) {
   const poignet = lev > 0.001
     ? [poignetPrise[0] + (haut[0] - poignetPrise[0]) * lev, poignetPrise[1] + (haut[1] - poignetPrise[1]) * lev]
     : poignetPrise;
-  // bras : épaule → coude → poignet
-  const coude = ik(epaule[0], epaule[1], poignet[0], poignet[1], L.bras, avantBras, 1);
+  // main et avant-bras d'un seul tenant (poignet droit) : le segment coude → prise a la longueur
+  // de l'avant-bras plus celle de la main, et la main prend la direction de l'avant-bras
+  const pos = lev > 0.001 ? [main[0] + poignet[0] - poignetPrise[0], main[1] + poignet[1] - poignetPrise[1]] : main;
+  const hv = pivot(`main-${prise}-paume`, 'poignet').map((c) => c * echMain); // de la prise au poignet
+  const longMain = Math.hypot(hv[0], hv[1]);
+  const coude = ik(epaule[0], epaule[1], pos[0], pos[1], L.bras, avantBras + longMain, 1);
+  const aAvantBras = angleDe(coude, pos);
+  const poignetDroit = [coude[0] + avantBras * Math.cos(aAvantBras), coude[1] + avantBras * Math.sin(aAvantBras)];
+  const rotMain = aAvantBras - Math.atan2(-hv[1], -hv[0]);
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
-  dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, poignet) - Math.atan2(pw[1], pw[0]));
+  dessinerPiece('avant-bras-' + sil, coude, aAvantBras - Math.atan2(pw[1], pw[0]));
   if (lev > 0.5) {
-    dessinerPiece('main-pouce', poignet, 0, { echelle: echMain });
+    dessinerPiece('main-pouce', poignetDroit, 0, { echelle: echMain });
   } else {
     // la paume passe derrière le guidon, les doigts devant : ils l'entourent
-    const pos = lev > 0.001 ? [main[0] + poignet[0] - poignetPrise[0], main[1] + poignet[1] - poignetPrise[1]] : main;
-    dessinerPiece(`main-${prise}-paume`, pos, balancement.r, { echelle: echMain });
+    dessinerPiece(`main-${prise}-paume`, pos, rotMain, { echelle: echMain });
     // sur le dessus ou en bas, les doigts entourent le tube : le guidon passe entre la paume et les doigts ;
     // sur les cocottes, le dos de la main est posé dessus : seul l'avant de la cocotte et le levier passent sous les doigts
     if (lev < 0.05) dansLeVelo(() => dessinerGuidon(prise === 'cocottes' ? 'avant' : 'tout'));
-    dessinerPiece(`main-${prise}-doigts`, pos, balancement.r, { echelle: echMain });
+    dessinerPiece(`main-${prise}-doigts`, pos, rotMain, { echelle: echMain });
   }
   if (vivant) dessinerEffetsBD(centreTete, rotTete, v, sil);
 }
