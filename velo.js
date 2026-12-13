@@ -77,7 +77,11 @@ const VELO = {
   tigeSelle: [-2.2, -6], // selle montée : la tige sort plus du cadre (dans l'axe de la tige illustrée)
 };
 // Prises sur le guidon de route (vue de côté) : choisies par l'animation, sans valeur de consigne.
-const PRISES = { centre: [52, -71.5], cocottes: [58, -73], bas: [57.5, -57.8] }; // pivots du guidon illustré
+// pivots de prise du guidon illustré (repère de la potence, ajouté à VELO.tete)
+const PRISES = Object.fromEntries([['centre', 'dessus'], ['cocottes', 'cocottes'], ['bas', 'bas']].map(([nom, pv]) => {
+  const [x, y] = PIECES['guidon-arriere'].pivots['prise-' + pv];
+  return [nom, [VELO.tete[0] + x, VELO.tete[1] + y]];
+}));
 // tibia : du genou à la cheville (le pied ajoute la distance jusqu'à la pédale)
 // Nom de la main illustrée pour la prise la plus proche de la position des mains
 const MAINS = { centre: 'dessus', cocottes: 'cocottes', bas: 'bas' };
@@ -303,11 +307,11 @@ function dessinerVelo() {
   dessinerGuidon();
   dessinerTransmission(rot);
 }
-// Guidon et levier de frein (sous l'avant de la cocotte) ; redessinés entre la paume et les doigts.
-const LEVIER = [14.8, -8.2], LEVIER_ANGLE = -0.45; // attache à l'avant de la cocotte ; le levier descend devant le cintre
-function dessinerGuidon() {
-  dessinerPiece('guidon-velo', VELO.tete);
-  dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]], LEVIER_ANGLE);
+// Guidon en deux couches : l'arrière (potence, cintre, arrière de la cocotte) et l'avant
+// (corps de la cocotte, levier de frein). Les mains se glissent entre les deux.
+function dessinerGuidon(couche) {
+  if (couche !== 'avant') dessinerPiece('guidon-arriere', VELO.tete);
+  if (couche !== 'arriere') dessinerPiece('guidon-avant', VELO.tete);
 }
 // Transmission : plateau (tourne avec les manivelles), pignon (avec la roue), dérailleur, et la chaîne qui défile.
 const PIGNON = VELO.roueArr, DERAILLEUR = [VELO.roueArr[0] + 0.8, VELO.roueArr[1] + 2.2];
@@ -449,10 +453,8 @@ function dessinerCycliste(angle) {
     const pos = lev > 0.001 ? [main[0] + poignet[0] - poignetPrise[0], main[1] + poignet[1] - poignetPrise[1]] : main;
     dessinerPiece(`main-${prise}-paume`, pos, balancement.r, { echelle: echMain });
     // sur le dessus ou en bas, les doigts entourent le tube : le guidon passe entre la paume et les doigts ;
-    // sur les cocottes, le dos de la main est posé dessus : seul le levier passe sous les doigts
-    if (lev < 0.05) dansLeVelo(prise === 'cocottes'
-      ? () => dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]], LEVIER_ANGLE)
-      : dessinerGuidon);
+    // sur les cocottes, le dos de la main est posé dessus : seul l'avant de la cocotte et le levier passent sous les doigts
+    if (lev < 0.05) dansLeVelo(() => dessinerGuidon(prise === 'cocottes' ? 'avant' : 'tout'));
     dessinerPiece(`main-${prise}-doigts`, pos, balancement.r, { echelle: echMain });
   }
   if (vivant) dessinerEffetsBD(centreTete, rotTete, v, sil);
