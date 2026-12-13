@@ -158,7 +158,7 @@ function majVie(dt, enCours) {
   // petites particules façon BD : gouttes de sueur à l'effort, bouffées de souffle en récupération
   for (const q of v.gouttes) { q.vy += 260 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vie -= dt; }
   v.gouttes = v.gouttes.filter((q) => q.vie > 0);
-  for (const b of v.bouffees) { b.x += b.vx * dt; b.y += b.vy * dt; b.r += 7 * dt; b.vie -= dt; }
+  for (const b of v.bouffees) { b.x += b.vx * dt; b.y += b.vy * dt; b.r += 11 * dt; b.vie -= dt; }
   v.bouffees = v.bouffees.filter((b) => b.vie > 0);
 }
 
@@ -317,7 +317,7 @@ function dessinerCycliste(angle) {
   const aTronc = angleDe(hanche, epaule);
   // la tête regarde devant (presque à l'horizontale), quelle que soit l'inclinaison du dos
   // quand il parle : hochements de tête au rythme de la voix ; fatigué : la tête tombe un peu
-  const hoche = v.parle * (0.05 * Math.sin(anim.t * 2 * Math.PI * 1.7) + 0.12 * v.voix);
+  const hoche = v.parle * (0.13 * Math.sin(anim.t * 2 * Math.PI * 1.6) + 0.22 * v.voix - 0.05);
   const rotTete = 0.15 + 0.15 * (aTronc + 0.75) + v.fatigue * 0.1 + hoche;
   const cou = versMonde(hanche, aTronc, pivot('tronc-' + sil, 'tronc-cou'));
   const decal = versMonde([0, 0], rotTete, COU_TETE);
@@ -352,13 +352,14 @@ function dessinerEffetsBD(centre, rot, v) {
     g.lineCap = 'round';
     g.strokeStyle = '#f4f6f9';
     for (let i = 0; i < 3; i++) {
-      const a = (i - 1) * 0.55;
-      const r = 5 + 2.2 * v.voix + 1.2 * Math.sin(t * 9 + i * 1.7);
-      g.globalAlpha = v.parle * (0.55 + 0.45 * v.voix);
-      g.lineWidth = 1.6;
+      const a = (i - 1) * 0.6;
+      const r = 6 + 3 * v.voix + 2 * Math.sin(t * 9 + i * 1.7);
+      const lg = 9 + 7 * v.voix;
+      g.globalAlpha = v.parle * (0.7 + 0.3 * v.voix);
+      g.lineWidth = 3;
       g.beginPath();
       g.moveTo(r * Math.cos(a), r * Math.sin(a));
-      g.lineTo((r + 4 + 3 * v.voix) * Math.cos(a), (r + 4 + 3 * v.voix) * Math.sin(a));
+      g.lineTo((r + lg) * Math.cos(a), (r + lg) * Math.sin(a));
       g.stroke();
     }
     g.restore();
@@ -376,17 +377,17 @@ function dessinerEffetsBD(centre, rot, v) {
     g.fillStyle = '#9fd4ff';
     g.beginPath();
     const a = Math.atan2(q.vy, q.vx);
-    g.ellipse(q.x, q.y, 2.8, 1.7, a, 0, 2 * Math.PI);
+    g.ellipse(q.x, q.y, 4.5, 2.8, a, 0, 2 * Math.PI);
     g.fill();
   }
   // souffle : une bouffée à chaque expiration quand il récupère après l'effort
   const pff = v.charge < 0.45 && v.fatigue > 0.1;
   if (pff && anim.rpm > 0 && v.parle < 0.1 && t > vie.prochaineBouffee) {
-    vie.bouffees.push({ x: bouche[0] + 2, y: bouche[1], vx: 14, vy: -4, r: 2.5, vie: 1.1 });
+    vie.bouffees.push({ x: bouche[0] + 2, y: bouche[1], vx: 22, vy: -6, r: 4, vie: 1.3 });
     vie.prochaineBouffee = t + Math.max(1.3, 3.6 - 2.2 * Math.min(1, v.charge * 0.8 + v.fatigue * 0.5));
   }
   for (const b of vie.bouffees) {
-    g.globalAlpha = Math.min(1, Math.max(0, b.vie)) * 0.6;
+    g.globalAlpha = Math.min(1, Math.max(0, b.vie)) * 0.75;
     g.fillStyle = '#e8eef8';
     for (const [dx, dy, f] of [[0, 0, 1], [b.r * 0.9, -b.r * 0.3, 0.75], [b.r * 0.5, b.r * 0.5, 0.6]]) {
       g.beginPath();
