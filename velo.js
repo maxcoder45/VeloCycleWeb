@@ -300,7 +300,42 @@ function dessinerVelo() {
   const st = STYLES_PIECES['velo-tiges'];
   trait([[sx, sy], [sx + tx, sy + ty]], st.w, st.s);
   dessinerPiece('selle-velo', [sx + tx, sy + ty]);
+  dessinerGuidon();
+  dessinerTransmission(rot);
+}
+// Guidon et levier de frein (sous l'avant de la cocotte) ; redessinés entre la paume et les doigts.
+const LEVIER = [13.6, -7.6]; // point d'attache du levier, dans le repère du guidon
+function dessinerGuidon() {
   dessinerPiece('guidon-velo', VELO.tete);
+  dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]]);
+}
+// Transmission : plateau (tourne avec les manivelles), pignon (avec la roue), dérailleur, et la chaîne qui défile.
+const PIGNON = VELO.roueArr, DERAILLEUR = [VELO.roueArr[0] + 0.8, VELO.roueArr[1] + 2.2];
+function dessinerTransmission(rotRoue) {
+  const Rp = 10.6, rp = 4; // rayons où passe la chaîne
+  const [hx, hy] = versMonde(DERAILLEUR, 0, pivot('derailleur-velo', 'roulette-haut'));
+  const [bx, by] = versMonde(DERAILLEUR, 0, pivot('derailleur-velo', 'roulette-bas'));
+  dessinerPiece('derailleur-velo', DERAILLEUR);
+  dessinerPiece('pignon-velo', PIGNON, rotRoue);
+  dessinerPiece('plateau-velo', [0, 0], anim.angle);
+  // la chaîne : une boucle (brin du haut vers l'arrière), en pointillés qui avancent avec le plateau
+  g.beginPath();
+  g.moveTo(0, -Rp);
+  g.lineTo(PIGNON[0], PIGNON[1] - rp);
+  g.arc(PIGNON[0], PIGNON[1], rp, -Math.PI / 2, Math.PI / 2, true);
+  g.lineTo(hx + 1.5, hy);
+  g.lineTo(bx - 1.5, by + 0.5);
+  g.lineTo(0, Rp);
+  g.arc(0, 0, Rp, Math.PI / 2, -Math.PI / 2, true);
+  g.lineWidth = 1.7;
+  g.strokeStyle = '#4b5568';
+  g.stroke();
+  g.setLineDash([1.3, 1.1]);
+  g.lineDashOffset = -anim.angle * Rp;
+  g.lineWidth = 1.1;
+  g.strokeStyle = '#9aa5b8';
+  g.stroke();
+  g.setLineDash([]);
 }
 
 // Balancement du vélo en danseuse : vu de profil, le vélo qui penche à gauche puis à droite paraît
@@ -399,7 +434,7 @@ function dessinerCycliste(angle) {
   dessinerPiece('casque-aero', centreTete, rotTete);
   // pouce levé : le poignet quitte le guidon et monte devant la poitrine, une seconde
   const lev = vivant ? anim.vie.pouce : 0;
-  const haut = [p.mx - 18, p.my - 38];
+  const haut = [p.mx - 14, p.my - 28];
   const poignet = lev > 0.001
     ? [poignetPrise[0] + (haut[0] - poignetPrise[0]) * lev, poignetPrise[1] + (haut[1] - poignetPrise[1]) * lev]
     : poignetPrise;
@@ -408,12 +443,16 @@ function dessinerCycliste(angle) {
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
   dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, poignet) - Math.atan2(pw[1], pw[0]));
   if (lev > 0.5) {
-    dessinerPiece('main-pouce', poignet, 0, { echelle: echMain * 1.2 });
+    dessinerPiece('main-pouce', poignet, 0, { echelle: echMain });
   } else {
     // la paume passe derrière le guidon, les doigts devant : ils l'entourent
     const pos = lev > 0.001 ? [main[0] + poignet[0] - poignetPrise[0], main[1] + poignet[1] - poignetPrise[1]] : main;
     dessinerPiece(`main-${prise}-paume`, pos, balancement.r, { echelle: echMain });
-    if (lev < 0.05) dansLeVelo(() => dessinerPiece('guidon-velo', VELO.tete));
+    // sur le dessus ou en bas, les doigts entourent le tube : le guidon passe entre la paume et les doigts ;
+    // sur les cocottes, le dos de la main est posé dessus : seul le levier passe sous les doigts
+    if (lev < 0.05) dansLeVelo(prise === 'cocottes'
+      ? () => dessinerPiece('levier-velo', [VELO.tete[0] + LEVIER[0], VELO.tete[1] + LEVIER[1]])
+      : dessinerGuidon);
     dessinerPiece(`main-${prise}-doigts`, pos, balancement.r, { echelle: echMain });
   }
   if (vivant) dessinerEffetsBD(centreTete, rotTete, v, sil);
