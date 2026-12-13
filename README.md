@@ -36,7 +36,7 @@ python3 -m pip install edge-tts      # avec le même Python que la ligne suivant
 python3 outils/generer_voix.py              # les deux voix ; --voix sylvie pour une seule
 ```
 Le script crée les MP3 manquants dans `voix/` et réécrit `voix/manifeste.js`. Ensuite : changer le `?v=…` dans `index.html`, puis pousser `voix/`. Après une modification de `energie.js`, le relancer : seuls les nouveaux textes sont créés et les fichiers devenus inutiles sont supprimés.
-Le silence qu'edge-tts ajoute au début et à la fin des fichiers est ignoré à la lecture. Sans enregistrements, la voix du téléphone dit les mêmes mots. À l'accueil, le choix **Encouragements** (mélange des voix, une seule voix ou voix du téléphone) apparaît dès qu'il y a des enregistrements.
+Au chargement, l'appli prépare chaque enregistrement : silence d'edge-tts coupé, voix plus claire sur un haut-parleur de téléphone, et toutes les voix mises au même volume, fort. Sans enregistrements, la voix du téléphone dit les mêmes mots. À l'accueil, le choix **Encouragements** (mélange des voix, une seule voix ou voix du téléphone) apparaît dès qu'il y a des enregistrements.
 
 ## Pendant la séance
 - **Appui long** (une demi-seconde) sur l'écran : pause. Aussi : geste retour, appel, verrouillage.

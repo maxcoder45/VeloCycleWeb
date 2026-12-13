@@ -322,7 +322,7 @@ const enregistrements = {
     this.enCours.add(c.f);
     try {
       const r = await fetch(`voix/${c.f}`);
-      if (r.ok) this.tampons.set(c.f, sansSilence(await ctx.decodeAudioData(await r.arrayBuffer())));
+      if (r.ok) this.tampons.set(c.f, await preparerVoix(await ctx.decodeAudioData(await r.arrayBuffer())));
     } catch (e) { /* fichier absent : la voix du téléphone prendra le relais */ }
     this.enCours.delete(c.f);
   },
@@ -337,19 +337,48 @@ const enregistrements = {
   prechargerTout() { for (const cat of Object.keys(ENERGIE)) this.precharger(cat); },
 };
 
-// Repère le son utile d'un enregistrement : edge-tts ajoute du silence au début et surtout à la fin
-// (fichiers rallongés à 1,9 s), ce qui retarderait la consigne qui suit.
-function sansSilence(tampon) {
-  const d = tampon.getChannelData(0);
+// Prépare un enregistrement, une seule fois au chargement :
+// - coupe le silence qu'edge-tts ajoute au début et surtout à la fin (fichiers rallongés à 1,9 s) ;
+// - coupe les basses inutiles sur un haut-parleur de téléphone et ajoute de la présence (voix plus claire,
+//   surtout pour une voix grave) ;
+// - met toutes les voix au même volume, fort comme la voix du téléphone, avec un écrêtage doux.
+const NIVEAU_VOIX = 0.3; // RMS visé de la parole
+async function preparerVoix(brut) {
+  const sr = brut.sampleRate;
+  const d0 = brut.getChannelData(0);
   const seuil = 0.01;
   let a = 0;
-  let b = d.length - 1;
-  while (a < b && Math.abs(d[a]) < seuil) a++;
-  while (b > a && Math.abs(d[b]) < seuil) b--;
-  const marge = 0.03 * tampon.sampleRate;
-  const debut = Math.max(0, a - marge) / tampon.sampleRate;
-  const fin = Math.min(d.length, b + 3 * marge) / tampon.sampleRate;
-  return { tampon, debut, duree: Math.max(0.05, fin - debut) };
+  let b = d0.length - 1;
+  while (a < b && Math.abs(d0[a]) < seuil) a++;
+  while (b > a && Math.abs(d0[b]) < seuil) b--;
+  const debut = Math.max(0, a - Math.round(0.03 * sr));
+  const fin = Math.min(d0.length, b + Math.round(0.09 * sr));
+  const ctx = new OfflineAudioContext(1, fin - debut, sr);
+  const src = ctx.createBufferSource();
+  src.buffer = brut;
+  const passeHaut = ctx.createBiquadFilter();
+  passeHaut.type = 'highpass';
+  passeHaut.frequency.value = 140;
+  const presence = ctx.createBiquadFilter();
+  presence.type = 'peaking';
+  presence.frequency.value = 3000;
+  presence.Q.value = 0.8;
+  presence.gain.value = 5;
+  src.connect(passeHaut).connect(presence).connect(ctx.destination);
+  src.start(0, debut / sr);
+  const sortie = await ctx.startRendering();
+  const d = sortie.getChannelData(0);
+  let somme = 0;
+  let n = 0;
+  for (const x of d) if (Math.abs(x) > seuil) { somme += x * x; n++; }
+  const gain = Math.min(8, NIVEAU_VOIX / (n ? Math.sqrt(somme / n) : 0.1));
+  const coude = 0.7;
+  for (let i = 0; i < d.length; i++) {
+    const y = d[i] * gain;
+    const m = Math.abs(y);
+    d[i] = m <= coude ? y : Math.sign(y) * (coude + 0.27 * Math.tanh((m - coude) / 0.27));
+  }
+  return sortie;
 }
 
 // Un mot d'énergie : l'enregistrement s'il est prêt, sinon son texte pour la voix du téléphone.
@@ -381,7 +410,7 @@ const coach = {
       if (e.tampon && ctx) {
         initAudio();
         const src = ctx.createBufferSource();
-        src.buffer = e.tampon.tampon;
+        src.buffer = e.tampon;
         src.connect(ctx.destination);
         if (this.clip) { this.attente.push([texte, ton]); return; }
         this.clip = src;
@@ -391,7 +420,7 @@ const coach = {
           if (texte) this.parler(texte, ton);
           for (const [t, tn] of this.attente.splice(0)) this.parler(t, tn);
         };
-        src.start(0, e.tampon.debut, e.tampon.duree);
+        src.start();
         return;
       }
       texte = joindre(e.texte, texte);
