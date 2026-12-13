@@ -304,6 +304,7 @@ const partenaire = {
   joues: 0,          // commentaires enregistrés joués pendant la séance
   auTelephone: 0,    // commentaires dits par la voix du téléphone (enregistrement absent ou pas prêt)
   surParole: null,   // (texte) => … : l'appli affiche le commentaire
+  telDepuis: 0,      // instant où le partenaire a commencé à parler avec la voix du téléphone (0 : non)
   texte(e) { return (enregistrements.voix === 'sylvie' ? e.s : e.a) || e.t; },
   // Demande un commentaire d'un moment ; le plus récent remplace celui qui attendait.
   dire(cat, { delai = 0, force = false } = {}) {
@@ -312,10 +313,17 @@ const partenaire = {
     this.attente = { cat, pret: t, expire: t + ATTENTE_MAX, force };
   },
   annuler() { this.attente = null; },
+  // Pour l'animation : 0 (silence) à 1 (parle fort). Enregistrement : niveau mesuré ; téléphone : niveau simulé.
+  niveauVoix() {
+    if (coach.clip) return coach.niveau();
+    if (this.telDepuis && telephoneParle()) return 0.35 + 0.3 * Math.abs(Math.sin(performance.now() / 110));
+    return 0;
+  },
   // À chaque image : dit le commentaire en attente quand la voie est libre.
   tic() {
     const t = performance.now();
     if (telephoneParle()) this.finAnnonce = t;
+    else if (this.telDepuis && t - this.telDepuis > 400) this.telDepuis = 0;
     const a = this.attente;
     if (!a) return;
     if (t > a.expire) { this.attente = null; return; }
@@ -338,6 +346,7 @@ const partenaire = {
     } else {
       texte = this.texte(tirerDans(`p-${cat}`, PARTENAIRE[cat], (e) => this.texte(e)));
       coach.parler(texte, 'motive');
+      this.telDepuis = performance.now();
       this.auTelephone++;
     }
     if (this.surParole) this.surParole(texte);
@@ -362,6 +371,13 @@ const coach = {
     initAudio();
     const src = ctx.createBufferSource();
     src.buffer = tampon;
+    // l'analyseur mesure le niveau de la voix : le personnage bouge la tête en parlant
+    if (!this.analyseur) {
+      this.analyseur = ctx.createAnalyser();
+      this.analyseur.fftSize = 512;
+      this.mesure = new Float32Array(this.analyseur.fftSize);
+    }
+    src.connect(this.analyseur);
     src.connect(ctx.destination);
     this.clip = src;
     src.onended = () => {
@@ -381,6 +397,15 @@ const coach = {
     speechSynthesis.speak(u);
   },
   parle() { return Boolean(this.clip) || telephoneParle(); },
+  analyseur: null,
+  mesure: null,
+  niveau() { // niveau efficace de l'enregistrement en cours, ramené vers 0..1
+    if (!this.clip || !this.analyseur) return 0;
+    this.analyseur.getFloatTimeDomainData(this.mesure);
+    let q = 0;
+    for (const v of this.mesure) q += v * v;
+    return Math.min(1, Math.sqrt(q / this.mesure.length) * 4);
+  },
   taire() {
     this.attente = [];
     if (this.clip) { const c = this.clip; this.clip = null; try { c.stop(); } catch (e) { /* déjà fini */ } }

@@ -99,6 +99,7 @@ function poseCible(s) {
     couleur: hexVersRgb(COULEURS[s.intensite]),
     sprint: s.intensite === 'sprint' ? 1 : 0,
     rpm: cadencePartenaire(s),
+    charge: s.libre ? 0.45 : s.effort / 10, // effort fourni par le partenaire (0 à 1)
   };
 }
 
@@ -106,7 +107,20 @@ const anim = {
   rpm: 0, angle: 0, defil: 0, t: 0,
   pose: { hx: -22, hy: -86, allonge: 0.97, mx: 61, my: -72, debout: 0, pente: 0, couleur: [46, 204, 113], sprint: 0 },
   cible: null,
+  // Partenaire vivant : quelques grandeurs continues, lissées, qui pilotent tout le langage du corps.
+  vie: {
+    charge: 0.3,   // effort du moment (bassin, épaules, souffle)
+    fatigue: 0,    // monte pendant les efforts, redescend en récupération (dos rond, tête basse)
+    voix: 0,       // niveau de la voix du partenaire (hochement de tête, lignes de voix)
+    parle: 0,      // 0 à 1 : le partenaire est en train de parler (lissé)
+    route: 0,      // distance pour le relief de la route (montées et descentes douces)
+    gouttes: [], bouffees: [], prochaineGoutte: 0, prochaineBouffee: 0,
+  },
 };
+// Remet le partenaire « frais » au départ d'une séance.
+function reveillerPartenaire(charge = 0.3) {
+  Object.assign(anim.vie, { charge, fatigue: 0, voix: 0, parle: 0, route: 0, gouttes: [], bouffees: [] });
+}
 
 function majAnim(dt, enCours) {
   anim.t += dt;
@@ -124,7 +138,32 @@ function majAnim(dt, enCours) {
   for (const cle of ['hx', 'hy', 'allonge', 'mx', 'my', 'debout', 'sprint']) p[cle] += (c[cle] - p[cle]) * k;
   p.pente += (c.pente - p.pente) * (1 - Math.exp(-dt * 1.5));
   p.couleur = p.couleur.map((v, j) => v + (c.couleur[j] - v) * k);
+  majVie(dt, enCours);
 }
+
+function majVie(dt, enCours) {
+  const v = anim.vie, c = anim.cible;
+  v.charge += (c.charge - v.charge) * (1 - Math.exp(-dt / 2));
+  if (enCours) {
+    // environ 2 min d'effort maximal pour être « vidé », 1 min 30 de récupération pour s'en remettre
+    v.fatigue += v.charge > 0.6 ? dt * (v.charge - 0.55) / 50 : -dt * (0.6 - v.charge) / 35;
+    v.fatigue = Math.min(1, Math.max(0, v.fatigue));
+    v.route += anim.rpm * 1.6 * dt;
+  }
+  // la voix : attaque rapide, relâche un peu plus lente (la tête ne tremble pas)
+  const niveau = typeof partenaire !== 'undefined' ? partenaire.niveauVoix() : 0;
+  v.voix += (niveau - v.voix) * (1 - Math.exp(-dt * (niveau > v.voix ? 25 : 8)));
+  const parle = niveau > 0.02 || (typeof coach !== 'undefined' && coach.clip) ? 1 : 0;
+  v.parle += (parle - v.parle) * (1 - Math.exp(-dt * 5));
+  // petites particules façon BD : gouttes de sueur à l'effort, bouffées de souffle en récupération
+  for (const q of v.gouttes) { q.vy += 260 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vie -= dt; }
+  v.gouttes = v.gouttes.filter((q) => q.vie > 0);
+  for (const b of v.bouffees) { b.x += b.vx * dt; b.y += b.vy * dt; b.r += 7 * dt; b.vie -= dt; }
+  v.bouffees = v.bouffees.filter((b) => b.vie > 0);
+}
+
+// Hauteur de la route sous le vélo (px du repère du vélo) : de longues bosses douces, jamais pareilles.
+const reliefRoute = (d) => 7 * Math.sin(d / 520) + 3.5 * Math.sin(d / 197 + 1.3);
 
 // réglée depuis l'accueil ; silhouette : homme (maillot à manches courtes) ou femme (camisole, queue de cheval)
 const tenue = { ...TENUES['noir-blanc'], peau: TEINTS.moyen.peau, silhouette: 'homme', cheveux: CHEVEUX.brun.couleur };
@@ -253,24 +292,33 @@ function dessinerJambe(hanche, angle, proche, sil) {
 
 function dessinerCycliste(angle) {
   const p = anim.pose;
+  const vivant = g === scene.getContext('2d'); // l'aperçu de la tenue reste calme
+  const v = vivant ? anim.vie : { charge: 0.3, fatigue: 0, voix: 0, parle: 0 };
   const maillot = rgb(p.couleur);
-  // respiration : léger mouvement du tronc, plus rapide quand l'effort monte
-  const periode = p.sprint > 0.5 ? 1.6 : 3.4;
-  const souffle = Math.sin((anim.t * 2 * Math.PI) / periode);
-  // debout : la hanche suit un peu le coup de pédale
+  // respiration : plus rapide et plus ample quand l'effort monte ou que la fatigue s'installe
+  const essouffle = Math.min(1, v.charge * 0.8 + v.fatigue * 0.5);
+  if (vivant) anim.phaseSouffle = (anim.phaseSouffle || 0) + (anim.dt || 0) * 2 * Math.PI / (3.6 - 2.2 * essouffle);
+  const souffle = Math.sin(vivant ? anim.phaseSouffle : 0);
+  // bassin : debout, la hanche suit le coup de pédale ; assis, elle roule un peu plus quand l'effort monte
+  const roule = p.debout * 1.5 + (1 - p.debout) * 0.7 * v.charge;
   const hanche = [
-    p.hx + p.debout * 1.5 * Math.sin(angle * 2),
-    p.hy + p.debout * 1.5 * Math.cos(angle * 2) + souffle * 0.4,
+    p.hx + roule * Math.sin(angle * 2) - v.fatigue * 1.2,
+    p.hy + roule * Math.cos(angle * 2) + souffle * (0.4 + 0.5 * essouffle) + v.fatigue * 1.5,
   ];
   const main = [p.mx, p.my];
   const sil = tenue.silhouette === 'femme' ? 'femme' : 'homme';
   const pm = pivot('avant-bras-' + sil, 'main'); // de coude à main (prise), plus long que coude-poignet
   const avantBras = Math.hypot(pm[0], pm[1]);
+  // bras : les coudes plient un peu à chaque coup de pédale quand ça pousse, et davantage avec la fatigue
+  const bras = p.allonge + souffle * 0.006 - v.fatigue * 0.03
+    + (0.004 + 0.012 * v.charge + 0.01 * p.debout) * Math.sin(angle * 2 + 0.6);
   // l'épaule se place pour que la main atteigne la prise, bras plus ou moins tendus
-  const epaule = ik(hanche[0], hanche[1], main[0], main[1], L.tronc, (L.bras + avantBras) * (p.allonge + souffle * 0.006), -1);
+  const epaule = ik(hanche[0], hanche[1], main[0], main[1], L.tronc, (L.bras + avantBras) * bras, -1);
   const aTronc = angleDe(hanche, epaule);
   // la tête regarde devant (presque à l'horizontale), quelle que soit l'inclinaison du dos
-  const rotTete = 0.15 + 0.15 * (aTronc + 0.75);
+  // quand il parle : hochements de tête au rythme de la voix ; fatigué : la tête tombe un peu
+  const hoche = v.parle * (0.05 * Math.sin(anim.t * 2 * Math.PI * 1.7) + 0.12 * v.voix);
+  const rotTete = 0.15 + 0.15 * (aTronc + 0.75) + v.fatigue * 0.1 + hoche;
   const cou = versMonde(hanche, aTronc, pivot('tronc-' + sil, 'tronc-cou'));
   const decal = versMonde([0, 0], rotTete, COU_TETE);
   const centreTete = [cou[0] - decal[0], cou[1] - decal[1]];
@@ -288,6 +336,65 @@ function dessinerCycliste(angle) {
   const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, avantBras, 1);
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
   dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, main) - Math.atan2(pm[1], pm[0]));
+  if (vivant) dessinerEffetsBD(centreTete, rotTete, v);
+}
+
+// Effets façon bande dessinée autour de la tête : lignes de voix, sueur, souffle.
+const BOUCHE = [10, 6]; // devant le bas du visage, dans le repère de la tête
+function dessinerEffetsBD(centre, rot, v) {
+  const bouche = versMonde(centre, rot, BOUCHE);
+  const t = anim.t;
+  // lignes de voix : trois petits arcs devant la bouche, qui battent avec la voix
+  if (v.parle > 0.03) {
+    g.save();
+    g.translate(bouche[0] + 3, bouche[1] - 3);
+    g.rotate(rot - 0.15);
+    g.lineCap = 'round';
+    g.strokeStyle = '#f4f6f9';
+    for (let i = 0; i < 3; i++) {
+      const a = (i - 1) * 0.55;
+      const r = 5 + 2.2 * v.voix + 1.2 * Math.sin(t * 9 + i * 1.7);
+      g.globalAlpha = v.parle * (0.55 + 0.45 * v.voix);
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(r * Math.cos(a), r * Math.sin(a));
+      g.lineTo((r + 4 + 3 * v.voix) * Math.cos(a), (r + 4 + 3 * v.voix) * Math.sin(a));
+      g.stroke();
+    }
+    g.restore();
+  }
+  // sueur : de petites gouttes qui partent du casque quand ça pousse fort ou que la fatigue est là
+  const vie = anim.vie;
+  const sueur = Math.max(0, v.charge - 0.65) * 2.5 + Math.max(0, v.fatigue - 0.45) * 1.6;
+  if (sueur > 0 && anim.rpm > 0 && t > vie.prochaineGoutte) {
+    const d = versMonde(centre, rot, [-2 + Math.random() * 8, -6 + Math.random() * 6]);
+    vie.gouttes.push({ x: d[0], y: d[1], vx: -45 - Math.random() * 40, vy: -40 - Math.random() * 30, vie: 0.9 });
+    vie.prochaineGoutte = t + (0.5 + Math.random() * 0.9) / Math.min(1.5, sueur);
+  }
+  for (const q of vie.gouttes) {
+    g.globalAlpha = Math.min(1, q.vie * 2);
+    g.fillStyle = '#9fd4ff';
+    g.beginPath();
+    const a = Math.atan2(q.vy, q.vx);
+    g.ellipse(q.x, q.y, 2.8, 1.7, a, 0, 2 * Math.PI);
+    g.fill();
+  }
+  // souffle : une bouffée à chaque expiration quand il récupère après l'effort
+  const pff = v.charge < 0.45 && v.fatigue > 0.1;
+  if (pff && anim.rpm > 0 && v.parle < 0.1 && t > vie.prochaineBouffee) {
+    vie.bouffees.push({ x: bouche[0] + 2, y: bouche[1], vx: 14, vy: -4, r: 2.5, vie: 1.1 });
+    vie.prochaineBouffee = t + Math.max(1.3, 3.6 - 2.2 * Math.min(1, v.charge * 0.8 + v.fatigue * 0.5));
+  }
+  for (const b of vie.bouffees) {
+    g.globalAlpha = Math.min(1, Math.max(0, b.vie)) * 0.6;
+    g.fillStyle = '#e8eef8';
+    for (const [dx, dy, f] of [[0, 0, 1], [b.r * 0.9, -b.r * 0.3, 0.75], [b.r * 0.5, b.r * 0.5, 0.6]]) {
+      g.beginPath();
+      g.arc(b.x + dx, b.y + dy, b.r * f, 0, 2 * Math.PI);
+      g.fill();
+    }
+  }
+  g.globalAlpha = 1;
 }
 
 // Queue de cheval : une chaîne de points avec une petite physique (gravité, vent de la vitesse,
@@ -376,7 +483,10 @@ function dessinerScene(largeur, hauteur, avecDecor = true) {
   g.lineCap = 'round';
   g.lineJoin = 'round';
   if (avecDecor) {
-    g.rotate((-anim.pose.pente * Math.PI) / 180); // la route et le vélo suivent la pente
+    // de longues bosses : le vélo monte et descend un peu sur la route, qui penche avec lui
+    const d = anim.vie.route, h = reliefRoute(d), penteBosse = (reliefRoute(d + 40) - reliefRoute(d - 40)) / 80;
+    g.translate(0, -h);
+    g.rotate((-anim.pose.pente * Math.PI) / 180 - penteBosse * 0.6); // la route et le vélo suivent la pente
     // route : le vélo roule dans sa voie ; bord lointain et ligne du centre derrière lui
     const fond = SOL - 30, pres = SOL + 26;
     g.fillStyle = '#1b2538';                       // accotement lointain

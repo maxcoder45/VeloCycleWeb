@@ -150,6 +150,7 @@ function demarrer() {
   majSegmentAffiche(0);
   anim.cible = poseCible(etat.seance.segs[0]);
   Object.assign(anim.pose, anim.cible);
+  reveillerPartenaire(anim.cible.charge);
   montrer('entrainement');
   redimensionner();
   const s0 = etat.seance.segs[0];
