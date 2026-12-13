@@ -14,7 +14,7 @@ const CLE = {
   seance: 'velo.seanceJSON', gabarit: 'velo.gabarit', tenue: 'velo.tenue', teint: 'velo.teint',
   type: 'velo.type', durees: 'velo.durees', dureeCardio: 'velo.dureeCardio', dureeSurprise: 'velo.dureeSurprise',
   echauf: 'velo.echauf', calme: 'velo.calme', perso: 'velo.perso',
-  silhouette: 'velo.silhouette', cheveux: 'velo.cheveux',
+  silhouette: 'velo.silhouette', cheveux: 'velo.cheveux', voixEnergie: 'velo.voixEnergie',
 };
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
 const APPUI_LONG = 500;  // ms : appui long pour mettre en pause
@@ -152,6 +152,7 @@ function banniere(t, secondes = 6) {
 function demarrer() {
   if (!etat.seance) return;
   initAudio();
+  enregistrements.prechargerTout();
   pleinEcran();
   verrouiller();
   history.pushState({ seance: true }, ''); // le geste retour mettra en pause
@@ -245,8 +246,8 @@ function finir(complete) {
   etat.mode = 'fin';
   coach.taire();
   if (complete) {
-    bip(1320, 0.5);
-    coach.dire(tirer('fin'), { ton: 'doux' });
+    cloche();
+    coach.dire(tirer('fin'), { ton: 'doux', energie: 'fin' });
   }
   const nomSeance = etat.masque && choix.surprise ? 'Séance surprise' : etat.seance.nom;
   $('fin-titre').textContent = complete ? 'Séance terminée 🎉' : 'Séance arrêtée';
@@ -280,25 +281,35 @@ function debutSegment(i) {
   anim.cible = poseCible(s);
   if (i > 0 && etat.ecoule - s.debut < 0.5) bipDepart();
 
-  let phrase = '';
+  // Une phrase = un mot d'énergie (enregistré si possible) + parfois un message, tirés au hasard.
+  let phrase = '', mot = null;
   if (i > 0 && nouveauBloc) {
-    if (i === dernierEffort && !b.repete) phrase = tirer('dernier');
-    else if (blocs[prec.bloc].repete) phrase = `${tirer('finBloc')}${s.intensite === 'recup' ? ' ' + tirer('motRecup') : ''}`;
-    else phrase = s.intensite === 'sprint' ? tirer('motSprint') : estEffort(s) ? tirer('motGo') : s.intensite === 'recup' ? tirer('motRecup') : tirer('motDoux');
+    if (i === dernierEffort && !b.repete) { mot = 'dernier'; phrase = tirer('dernier'); }
+    else if (blocs[prec.bloc].repete) {
+      mot = 'bravo';
+      phrase = joindre(auHasard(0.6) ? tirer('finBloc') : '', s.intensite === 'recup' ? tirer('motRecup') : '');
+    } else if (s.intensite === 'sprint') { mot = 'sprint'; phrase = auHasard(0.5) ? tirer('motSprint') : ''; }
+    else if (estEffort(s)) { mot = 'depart'; phrase = auHasard(0.4) ? tirer('motGo') : ''; }
+    else if (s.intensite === 'recup') { mot = estEffort(prec) ? 'bravo' : 'recup'; phrase = tirer('motRecup'); }
+    else phrase = tirer('motDoux');
+    if (s.intensite === 'sprint') sifflet();
     // pas d'annonce préalable (enchaînement de récupérations) : on donne l'information maintenant
-    if (!etat.annoncees.has(i)) phrase += ` ${s.nom}, ${infosParlees(s, prec)}.`;
+    if (!etat.annoncees.has(i)) phrase = joindre(phrase, `${s.nom}, ${infosParlees(s, prec)}.`);
   } else if (!nouveauBloc && b.repete && estEffort(s)) {
-    // dans un bloc : « Dernier ! » à la dernière répétition ; un mot quand la position change
+    // dans un bloc : « Dernier ! », « Avant-dernier ! », « Moitié du bloc ! » ; un mot quand la position change
     const derniere = s.pos === 0 && s.k === s.n;
+    const avantDerniere = s.pos === 0 && s.n >= 4 && s.k === s.n - 1;
+    const moitie = s.pos === 0 && s.n >= 6 && s.n % 2 === 0 && s.k - 1 === s.n / 2;
     const effPrec = [...segs.slice(b.premier, i)].reverse().find(estEffort);
     let posture = '';
     if (prec && estEffort(prec) && s.position === 'debout' && prec.position !== 'debout') posture = tirer('deboutFin');
     else if (s.position === 'debout' && effPrec && effPrec.position !== 'debout') posture = tirer('debout');
     // alternance (même rang dans la répétition, posture différente) : on annonce le retour assis
     else if (effPrec && effPrec.position === 'debout' && effPrec.pos === s.pos) posture = tirer('assis');
-    phrase = [derniere ? tirer('dernierRep') : '', posture].filter(Boolean).join(' ');
+    if (derniere) { mot = 'dernier'; phrase = joindre(auHasard(0.5) ? tirer('dernierRep') : '', posture); }
+    else phrase = joindre(avantDerniere ? tirer('avantDernier') : moitie ? tirer('moitieBloc') : '', posture);
   }
-  if (phrase) coach.dire(phrase, { ton: tonSegment(s), prioritaire: true });
+  if (phrase || mot) coach.dire(phrase, { ton: tonSegment(s), prioritaire: true, energie: mot });
   if (nouveauBloc && i > 0) banniere(s.message || `${nomBlocEcran(b)} · ${resumeEcran(s)}`);
 }
 
@@ -343,7 +354,7 @@ function gererTemps() {
   if (estEffort(s) && (!suiv || !estEffort(suiv)) && reste <= 15 && reste > 13 && une('d15')) {
     let debutEffort = s.debut;
     for (let j = i - 1; j >= 0 && estEffort(segs[j]); j--) debutEffort = segs[j].debut;
-    if (s.fin - debutEffort >= 120 && !coach.parle()) coach.dire(tirer('derniere15'), { ton: 'motive' });
+    if (s.fin - debutEffort >= 120 && !coach.parle()) coach.dire(tirer('derniere15'), { ton: 'motive', energie: auHasard(0.5) ? 'tienbon' : null });
   }
 
   // Conseils de forme : segments seuls d'au moins 45 s, ou de 2 min et plus dans un bloc ;
@@ -888,8 +899,30 @@ $('choix-voix').addEventListener('change', (e) => {
 $('tester-voix').addEventListener('click', () => {
   initAudio();
   bipCompte();
-  coach.dire('Salut ! Je vais te guider pendant ta séance. On y va quand tu veux.', { ton: 'motive', prioritaire: true, force: true });
+  coach.dire('Je vais te guider pendant ta séance. On y va quand tu veux.', { ton: 'motive', prioritaire: true, force: true, energie: 'depart' });
 });
+
+// Encouragements enregistrés (s'il y en a) : une voix, le mélange, ou la voix du téléphone.
+function remplirEnergie() {
+  const voix = enregistrements.voixDisponibles();
+  $('ligne-energie').classList.toggle('cache', !voix.length);
+  if (!voix.length) return;
+  const sel = $('choix-energie');
+  sel.innerHTML = '';
+  if (voix.length > 1) sel.add(new Option('Mélange des voix', 'melange'));
+  for (const v of voix) sel.add(new Option(majuscule(v), v));
+  sel.add(new Option('Voix du téléphone', 'aucune'));
+  const memo = localStorage.getItem(CLE.voixEnergie);
+  sel.value = [...sel.options].some((o) => o.value === memo) ? memo : sel.options[0].value;
+  enregistrements.voix = sel.value;
+  enregistrements.prechargerTout();
+}
+$('choix-energie').addEventListener('change', (e) => {
+  enregistrements.voix = e.target.value;
+  localStorage.setItem(CLE.voixEnergie, e.target.value);
+  enregistrements.prechargerTout();
+});
+remplirEnergie();
 $('fichier-json').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;

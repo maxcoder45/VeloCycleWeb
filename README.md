@@ -13,6 +13,8 @@ téléphone en paysage sur le guidon.
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
 - `pieces.js` : ces illustrations converties pour l'animation ; généré par `python3 outils/svg_vers_js.py`, à relancer après chaque modification d'un SVG
 - `cardio.js` : ceinture cardio Bluetooth (service standard « Heart Rate ») : pouls affiché, témoin de connexion, reconnexion
+- `energie.js` : les mots d'énergie de la coach (« Allez, allez ! », « Lâche pas ! », « Malade ! »…), par moment : départ, sprint, dernier, bravo, tiens bon, récup, fin
+- `voix/` : ces mots enregistrés en MP3 et leur liste `voix/manifeste.js` ; générés par `outils/generer_voix.py` (voir plus bas)
 - `gabarits.js` : 40/20, Tabata, séances types « N × (effort / récup) », Personnaliser, Cardio et « Surprends-moi »
 - `app.js` : déroulement de la séance, pause, accueil et réglages
 
@@ -27,10 +29,20 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=si
 
 À chaque version, changer le numéro `?v=…` des fichiers CSS et JS dans `index.html` : sinon le navigateur peut garder les anciens fichiers en cache (environ 10 min sur GitHub Pages).
 
+## Voix enregistrées (edge-tts)
+Les mots d'énergie peuvent être dits par des voix neuronales enregistrées (Sylvie et Antoine, français du Canada), plus vivantes que la voix du téléphone. Les consignes (résistance, cadence) restent dites par la voix du téléphone, juste après le mot enregistré. À lancer sur un ordinateur relié à Internet :
+```
+pip install edge-tts
+python3 outils/generer_voix.py              # les deux voix ; --voix sylvie pour une seule
+```
+Le script crée les MP3 manquants dans `voix/` et réécrit `voix/manifeste.js`. Ensuite : changer le `?v=…` dans `index.html`, puis pousser `voix/`. Après une modification de `energie.js`, le relancer : seuls les nouveaux textes sont créés et les fichiers devenus inutiles sont supprimés.
+Sans enregistrements, la voix du téléphone dit les mêmes mots. À l'accueil, le choix **Encouragements** (mélange des voix, une seule voix ou voix du téléphone) apparaît dès qu'il y a des enregistrements.
+
 ## Pendant la séance
 - **Appui long** (une demi-seconde) sur l'écran : pause. Aussi : geste retour, appel, verrouillage.
 - Pause silencieuse. **Reprendre** : immédiat après moins de 30 s de pause ; sinon décompte 3-2-1 en bips et rappel de l'étape.
 - Menu pause : **Reprendre**, ou **Quitter** (maintenir le bouton une seconde) qui affiche l'écran de fin.
+- Phrases variées : un mot d'énergie, la phrase et parfois un encouragement sont tirés au hasard et combinés ; les phrases récentes ne reviennent pas tout de suite, même d'une séance à l'autre. Sifflet au départ d'un sprint, cloche à la fin de la séance.
 - La coach annonce l'étape suivante **avant** le changement (bandeau « Ensuite : … ») ; au changement, un mot ou un bip.
   Dans un bloc répété, elle ne parle qu'au début, à la dernière répétition et à la fin ; les bips, toujours.
 - Le décompte de l'étape est le temps principal ; le temps total est discret, en bas à droite, en minutes arrondies (« reste 18 min »).
