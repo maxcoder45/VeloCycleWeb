@@ -481,6 +481,13 @@ function dessinerQueueDeCheval(centre, rot) {
 }
 // Plans du décor : [pièce, vitesse (route = 1), hauteur par rapport à l'horizon, taille]
 const PLANS = [['decor-montagnes', 0.04, -26, 0.8], ['decor-collines', 0.1, -14, 0.9], ['decor-campagne', 0.3, 2, 1]];
+// Taille des objets : un peu moins que nature (ils sont de l'autre côté de la route), le cycliste mesure environ 100.
+const ECHELLE_OBJETS = {
+  'objet-arbre': 2.3, 'objet-sapin': 2.7, 'objet-poteau': 2.6, 'objet-maison': 2.6,
+  'objet-panneau-cote': 2.3, 'objet-spectateur': 2.2,
+};
+// Nombre pseudo-aléatoire stable entre 0 et 1 pour un nombre donné (le même caillou au même endroit)
+const semis = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const OBJETS = ['objet-arbre', 'objet-arbre', 'objet-sapin', 'objet-sapin', 'objet-sapin', 'objet-poteau', 'objet-poteau', 'objet-maison'];
 // Garnit le bord de la route à mesure qu'on avance, et oublie ce qui est passé.
 function majObjets(gauche, droite) {
@@ -489,20 +496,20 @@ function majObjets(gauche, droite) {
   if (vie.prochainObjet < d + gauche) vie.prochainObjet = d + gauche + Math.random() * 200;
   while (vie.prochainObjet < d + droite) {
     vie.objets.push({ nom: OBJETS[Math.floor(Math.random() * OBJETS.length)], x: vie.prochainObjet });
-    vie.prochainObjet += 180 + Math.random() * 380;
+    vie.prochainObjet += 220 + Math.random() * 420;
   }
-  vie.objets = vie.objets.filter((o) => o.x - d > gauche - 60);
+  vie.objets = vie.objets.filter((o) => o.x - d > gauche - 120);
 }
 // Un objet qui arrive par la droite : panneau avant une côte, spectateurs à la fin.
 function placerObjet(nom, ecart = 0) {
   const x = anim.defil + (anim.vie.droite || 300) + 20 + ecart;
-  anim.vie.objets = anim.vie.objets.filter((o) => Math.abs(o.x - x) > 40); // pas d'arbre dans le panneau
+  anim.vie.objets = anim.vie.objets.filter((o) => !OBJETS.includes(o.nom) || Math.abs(o.x - x) > 70); // pas d'arbre dans le panneau
   anim.vie.objets.push({ nom, x });
 }
 function placerSpectateurs() {
   if (anim.vie.spectateurs) return;
   anim.vie.spectateurs = true;
-  for (const e of [0, 22, 48]) placerObjet('objet-spectateur', e);
+  for (const e of [0, 40, 95]) placerObjet('objet-spectateur', e);
 }
 
 function dessinerScene(largeur, hauteur, avecDecor = true) {
@@ -567,13 +574,27 @@ function dessinerScene(largeur, hauteur, avecDecor = true) {
     for (const o of anim.vie.objets) {
       const x = o.x - anim.defil;
       const saut = o.nom === 'objet-spectateur' ? -Math.abs(Math.sin(anim.t * 5 + o.x)) * 3 : 0;
-      dessinerPiece(o.nom, [x, fond - 3 + saut], 0, { echelle: 0.9 });
+      dessinerPiece(o.nom, [x, fond - 3 + saut], 0, { echelle: ECHELLE_OBJETS[o.nom] || 2 });
     }
-    // bornes de l'autre côté de la route
-    const pasB = 150, decB = anim.defil % pasB;
-    for (let x = -750 - decB; x < 750; x += pasB) {
-      trait([[x, fond - 4], [x, fond - 16]], 2.6, '#55617c');
-      trait([[x, fond - 15], [x, fond - 11.5]], 2.6, '#ff9230');
+    // cailloux et touffes d'herbe sur l'accotement lointain, semés au hasard (toujours les mêmes au même endroit)
+    const pasC = 23, premier = Math.floor((anim.defil + gauche) / pasC);
+    for (let n = premier; n * pasC - anim.defil < droite; n++) {
+      const h = semis(n), x = n * pasC - anim.defil + h * 14;
+      if (h < 0.4) continue;
+      if (h < 0.75) { // caillou
+        g.fillStyle = STYLES_PIECES['decor-clair'].f;
+        g.beginPath();
+        g.ellipse(x, fond - 2, 1.5 + semis(n + 0.5) * 2.5, 0.9 + semis(n + 0.7) * 1.1, 0, Math.PI, 2 * Math.PI);
+        g.fill();
+      } else { // touffe d'herbe
+        const t = 4 + semis(n + 0.3) * 5;
+        g.fillStyle = STYLES_PIECES['decor-accent'].f;
+        g.beginPath();
+        g.moveTo(x - 4, fond - 1); g.lineTo(x - 5, fond - 1 - t * 0.8); g.lineTo(x - 1, fond - 3);
+        g.lineTo(x, fond - 1 - t); g.lineTo(x + 2, fond - 3); g.lineTo(x + 4, fond - 1 - t * 0.7); g.lineTo(x + 4, fond - 1);
+        g.closePath();
+        g.fill();
+      }
     }
     // premier plan : herbe et cailloux du bas-côté, plus rapides que la route
     for (let x = -((anim.defil * 1.4) % 1200) - 1200; x < droite; x += 1200) dessinerPiece('decor-bas-cote', [x, pres + 34]);
