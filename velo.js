@@ -442,28 +442,54 @@ function dessinerCycliste(angle) {
   const poignet = lev > 0.001
     ? [poignetPrise[0] + (haut[0] - poignetPrise[0]) * lev, poignetPrise[1] + (haut[1] - poignetPrise[1]) * lev]
     : poignetPrise;
-  // main et avant-bras d'un seul tenant (poignet droit) : le segment coude → prise a la longueur
-  // de l'avant-bras plus celle de la main, et la main prend la direction de l'avant-bras
+  // main et avant-bras d'un seul tenant (poignet droit) : un gant simple, sans doigts, au bout de l'avant-bras ;
+  // le segment coude → prise a la longueur de l'avant-bras plus celle du gant
   const pos = lev > 0.001 ? [main[0] + poignet[0] - poignetPrise[0], main[1] + poignet[1] - poignetPrise[1]] : main;
-  const hv = pivot(`main-${prise}-paume`, 'poignet').map((c) => c * echMain); // de la prise au poignet
-  const longMain = Math.hypot(hv[0], hv[1]);
-  const coude = ik(epaule[0], epaule[1], pos[0], pos[1], L.bras, avantBras + longMain, 1);
+  const longGant = GANT_LONG * echMain;
+  const coude = ik(epaule[0], epaule[1], pos[0], pos[1], L.bras, avantBras + longGant, 1);
   const aAvantBras = angleDe(coude, pos);
   const poignetDroit = [coude[0] + avantBras * Math.cos(aAvantBras), coude[1] + avantBras * Math.sin(aAvantBras)];
-  const rotMain = aAvantBras - Math.atan2(-hv[1], -hv[0]);
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
   dessinerPiece('avant-bras-' + sil, coude, aAvantBras - Math.atan2(pw[1], pw[0]));
-  if (lev > 0.5) {
-    dessinerPiece('main-pouce', poignetDroit, 0, { echelle: echMain });
-  } else {
-    // la paume passe derrière le guidon, les doigts devant : ils l'entourent
-    dessinerPiece(`main-${prise}-paume`, pos, rotMain, { echelle: echMain });
-    // sur le dessus ou en bas, les doigts entourent le tube : le guidon passe entre la paume et les doigts ;
-    // sur les cocottes, le dos de la main est posé dessus : seul l'avant de la cocotte et le levier passent sous les doigts
-    if (lev < 0.05) dansLeVelo(() => dessinerGuidon(prise === 'cocottes' ? 'avant' : 'tout'));
-    dessinerPiece(`main-${prise}-doigts`, pos, rotMain, { echelle: echMain });
-  }
+  if (lev > 0.5) dessinerPiece('main-pouce', poignetDroit, 0, { echelle: echMain });
+  else dessinerGant(poignetDroit, aAvantBras, echMain);
   if (vivant) dessinerEffetsBD(centreTete, rotTete, v, sil);
+}
+
+// Gant simple (sans doigts) : une moufle arrondie dans l'axe de l'avant-bras, le poing posé sur la prise.
+const GANT_LONG = 9; // du poignet au centre du poing
+function dessinerGant(poignet, angle, ech) {
+  g.save();
+  g.translate(poignet[0], poignet[1]);
+  g.rotate(angle);
+  g.scale(ech, ech);
+  const L = GANT_LONG;
+  const forme = new Path2D();
+  forme.moveTo(-1.5, -3.2);
+  forme.bezierCurveTo(2.5, -3.6, L - 3, -4.2, L, -4);
+  forme.arc(L, 0, 4, -Math.PI / 2, Math.PI / 2);
+  forme.bezierCurveTo(L - 3, 4.2, 2.5, 3.6, -1.5, 3.2);
+  forme.closePath();
+  g.fillStyle = STYLES_PIECES.gants.f;
+  g.fill(forme);
+  // poignet du gant (revers) et reflet sur le dos de la main
+  g.globalAlpha = 0.18;
+  g.fillStyle = '#ffffff';
+  g.fillRect(-1.5, -3.3, 1.6, 6.6);
+  g.beginPath();
+  g.moveTo(2, -2.6);
+  g.quadraticCurveTo(L - 2, -3.4, L + 2.2, -2.6);
+  g.lineWidth = 0.8;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.globalAlpha = 0.24;
+  g.beginPath();
+  g.moveTo(2, 2.8);
+  g.quadraticCurveTo(L - 2, 3.6, L + 2.6, 2.4);
+  g.lineWidth = 1;
+  g.strokeStyle = '#000000';
+  g.stroke();
+  g.restore();
 }
 
 // Bouche (pièces de l'illustrateur, dans le repère de la tête) : elle suit la voix et l'effort.
