@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -30 430 290" width="860" height="580">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -30 430 300" width="860" height="580">
   <defs>
     <style type="text/css">
       /* Palettes par défaut (aperçu : teint moyen, tenue Endurance #2ecc71, cheveux bruns) */
@@ -15,6 +15,8 @@
       .ombre-forte { fill: #000000; fill-opacity: 0.35; }
       .reflet { fill: #ffffff; fill-opacity: 0.18; }
       .visiere { fill: #0f1420; }
+      .bouche { fill: #1b1216; stroke: #1b1216; stroke-width: 0.55; }
+      .dents { fill: #f8fafc; }
 
       /* Calque des pivots (à lire puis masquer par le code) */
       .pivot-marker { fill: #ff00ff; stroke: #ffffff; stroke-width: 0.6; }
@@ -22,7 +24,7 @@
   </defs>
 
   
-  <rect id="fond-preview" x="-30" y="-30" width="430" height="290" fill="#0f1420" />
+  <rect id="fond-preview" x="-30" y="-30" width="430" height="300" fill="#0f1420" />
 
   
   
@@ -161,6 +163,53 @@
     <path class="reflet" d="M -16,-5.5 C -10,-9.8 -3,-11.5 4,-11.2 C -2,-10 -9,-8 -16,-5.5 Z" />
     <g class="pivots">
       <circle id="pivot-casque-centre" class="pivot-marker" cx="0" cy="0" r="1.5" />
+    </g>
+  </g>
+
+  <!-- Bouches de profil, dans le repère de la tête (origine = centre de la tête) -->
+  <g id="bouche-fermee-homme" transform="translate(20, 250)">
+    <path class="peau" d="M 6.1,4.4 C 7.5,4.2 8.9,4.1 9.9,4.0 C 10.2,4.4 10.0,5.2 9.5,5.5 C 8.3,5.9 7.0,5.8 6.1,5.3 Z" />
+    <path class="bouche" d="M 6.5,4.8 C 7.7,4.7 8.9,4.6 9.7,4.4" />
+    <path class="reflet" d="M 6.8,4.2 C 7.9,4.1 8.9,4.0 9.6,4.0" />
+    <g class="pivots">
+      <circle id="pivot-bouche" class="pivot-marker" cx="8.1" cy="4.8" r="1.0" />
+    </g>
+  </g>
+
+  <g id="bouche-mi-homme" transform="translate(55, 250)">
+    <path class="peau" d="M 6.1,4.1 C 7.5,3.8 9.0,3.7 10.0,3.8 C 10.3,4.5 10.1,5.6 9.5,6.0 C 8.3,6.3 7.0,6.1 6.1,5.4 Z" />
+    <path class="bouche" d="M 6.6,4.8 C 7.8,4.6 9.0,4.6 9.7,4.7 C 9.1,5.2 7.7,5.3 6.6,5.0 Z" />
+    <path class="ombre" d="M 6.3,5.4 C 7.4,6.0 8.7,6.1 9.6,5.8 C 8.6,6.3 7.3,6.3 6.3,5.6 Z" />
+    <g class="pivots">
+      <circle id="pivot-bouche" class="pivot-marker" cx="8.2" cy="4.9" r="1.0" />
+    </g>
+  </g>
+
+  <g id="bouche-ouverte-homme" transform="translate(90, 250)">
+    <path class="peau" d="M 5.9,3.8 C 7.4,3.5 9.0,3.5 10.0,3.6 C 10.4,4.9 10.2,6.9 9.4,7.8 C 8.3,8.3 6.9,8.0 6.0,6.9 C 5.7,5.9 5.7,4.6 5.9,3.8 Z" />
+    <path class="bouche" d="M 6.5,4.4 C 7.7,4.2 8.9,4.2 9.6,4.4 C 9.8,5.5 9.5,6.6 8.9,7.1 C 7.9,7.3 7.0,6.9 6.5,5.9 Z" />
+    <path class="ombre" d="M 6.1,6.8 C 7.1,7.8 8.4,8.1 9.3,7.6 C 8.3,8.2 7.0,8.2 6.0,7.1 Z" />
+    <g class="pivots">
+      <circle id="pivot-bouche" class="pivot-marker" cx="8.1" cy="5.6" r="1.0" />
+    </g>
+  </g>
+
+  <g id="bouche-souffle-homme" transform="translate(125, 250)">
+    <path class="peau" d="M 6.6,4.0 C 7.7,3.5 9.3,3.6 10.0,4.3 C 10.5,5.1 10.2,6.2 9.4,6.5 C 8.2,6.8 6.9,6.3 6.5,5.5 C 6.3,5.0 6.3,4.4 6.6,4.0 Z" />
+    <circle class="bouche" cx="8.5" cy="5.1" r="1.05" />
+    <path class="reflet" d="M 7.2,3.9 C 8.2,3.6 9.2,3.7 9.7,4.2" />
+    <g class="pivots">
+      <circle id="pivot-bouche" class="pivot-marker" cx="8.5" cy="5.1" r="1.05" />
+    </g>
+  </g>
+
+  <g id="bouche-effort-homme" transform="translate(160, 250)">
+    <path class="peau" d="M 5.7,4.3 C 7.4,3.8 9.1,3.6 10.2,3.5 C 10.5,4.2 10.3,5.4 9.7,5.9 C 8.4,6.3 6.9,6.1 5.7,5.4 Z" />
+    <rect class="dents" x="6.5" y="4.3" width="3.1" height="1.15" rx="0.4" />
+    <line class="bouche" x1="6.5" y1="4.88" x2="9.6" y2="4.88" />
+    <path class="ombre" d="M 5.8,5.4 C 7.1,6.0 8.6,6.1 9.7,5.7 C 8.6,6.3 7.0,6.3 5.8,5.6 Z" />
+    <g class="pivots">
+      <circle id="pivot-bouche" class="pivot-marker" cx="8.1" cy="4.85" r="1.0" />
     </g>
   </g>
 </svg>

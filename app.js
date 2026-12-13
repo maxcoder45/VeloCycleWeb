@@ -325,6 +325,7 @@ function gererTemps() {
       const bs = blocDe(suiv);
       coach.dire(`${tirer('prochaine')} ${nomBlocParle(bs)}. ${majuscule(infosParlees(suiv, s))}.`, { ton: tonSegment(suiv) });
       if (estEffort(suiv)) partenaire.dire(estMontee(suiv) ? 'cote' : 'avantBloc');
+      if (estMontee(suiv) && !estMontee(s)) placerObjet('objet-panneau-cote');
       banniere(`Ensuite : ${nomBlocEcran(bs)} · ${resumeEcran(suiv)}`, Math.max(3, suiv.debut - etat.ecoule));
     }
   }
@@ -366,6 +367,9 @@ function gererTemps() {
       partenaire.dire(estEffort(s) && n % 2 === 1 ? 'longEffort' : 'conseil');
     }
   }
+
+  // Des spectateurs au bord de la route pour la dernière ligne droite
+  if (total - etat.ecoule <= 40) placerSpectateurs();
 
   // Mi-parcours, à un moment calme
   if (!etat.miFait && etat.ecoule >= total / 2 && (seul || !estEffort(s)) && dans > 3 && reste > delai + 8 && !coach.parle()) {

@@ -11,6 +11,7 @@ téléphone en paysage sur le guidon.
 - `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
 - `velo.js` : module de l'appareil « vélo » (terrains, conseils de forme, tenue, animation)
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
+- `illustrations/decor.svg` (plans du décor, objets du bord de la route) et `illustrations/effets.svg` (lignes de voix, goutte, souffle, vitesse, bidon) ; les bouches sont dans `homme.svg` et `femme.svg`
 - `pieces.js` : ces illustrations converties pour l'animation ; généré par `python3 outils/svg_vers_js.py`, à relancer après chaque modification d'un SVG
 - `cardio.js` : ceinture cardio Bluetooth (service standard « Heart Rate ») : pouls affiché, témoin de connexion, reconnexion
 - `partenaire.js` : les phrases du partenaire (Antoine ou Sylvie), par moment : départ, avant un bloc, côte, sprint, dernier, fin de bloc, récup, conseils de forme…
@@ -34,6 +35,7 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=si
 - **Le partenaire** roule à l'écran et commente, juste après l'annonceur : réactions, encouragements, conseils de forme, un peu de lui-même. Sa voix suit la silhouette : **Antoine** (homme) ou **Sylvie** (femme). Il ne nomme jamais une séance : les programmes peuvent changer sans réenregistrer.
 - Le partenaire roule à sa façon : il se lève dans les côtes dures, pédale vite au sprint et plus lentement en côte. Ce n'est pas une consigne : le cycliste fait comme il veut (ni cadence ni position imposées).
 - Le partenaire est **vivant** : son corps suit l'effort (bassin qui roule, coudes qui plient au coup de pédale, souffle plus court) et la fatigue, qui monte pendant les efforts et redescend en récupération (dos un peu rond, tête plus basse). Quand il parle, il hoche la tête au rythme de sa voix, avec des lignes de voix façon bande dessinée. Gouttes de sueur quand ça pousse fort, petites bouffées de souffle en récupération, lignes de vitesse au sprint. Le vélo monte et descend doucement sur la route, comme sur un vrai parcours. En danseuse, le vélo se balance sous lui à chaque coup de pédale, les mains suivent le guidon.
+- Illustrations (V2.10) : le partenaire **articule** quand il parle (bouche fermée, mi-ouverte ou ouverte selon sa voix), fait « o » quand il souffle et serre les dents en plein effort. Le **décor** défile en plans (montagnes, collines, campagne, herbe du premier plan), avec des objets au bord de la route : arbres, sapins, poteaux, maisons, un **panneau de côte** avant chaque montée et des **spectateurs** dans les 40 dernières secondes. Un bidon est posé sur le cadre.
 - Case **Partenaire qui commente** à l'accueil. Ce qu'il dit s'affiche aussi dans le bandeau. À la fin, le nombre de commentaires joués (enregistrés, ou avec la voix du téléphone).
 
 ## Voix enregistrées du partenaire (edge-tts)

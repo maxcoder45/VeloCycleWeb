@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-SOURCES = ['femme.svg', 'homme.svg', 'velo.svg']
+SOURCES = ['femme.svg', 'homme.svg', 'velo.svg', 'decor.svg', 'effets.svg']
 NS = '{http://www.w3.org/2000/svg}'
 
 
@@ -41,6 +41,14 @@ def chemin(el):
     if tag == 'line':
         return (f'M {fmt(nombre(a.get("x1")))},{fmt(nombre(a.get("y1")))} '
                 f'L {fmt(nombre(a.get("x2")))},{fmt(nombre(a.get("y2")))}')
+    if tag == 'ellipse':
+        cx, cy, rx, ry = (nombre(a.get(k)) for k in ('cx', 'cy', 'rx', 'ry'))
+        return (f'M {fmt(cx - rx)},{fmt(cy)} A {fmt(rx)},{fmt(ry)} 0 1 0 {fmt(cx + rx)},{fmt(cy)} '
+                f'A {fmt(rx)},{fmt(ry)} 0 1 0 {fmt(cx - rx)},{fmt(cy)} Z')
+    if tag in ('polygon', 'polyline'):
+        v = [float(n) for n in re.split(r'[\s,]+', a.get('points', '').strip()) if n]
+        pts = [f'{fmt(v[i])},{fmt(v[i + 1])}' for i in range(0, len(v) - 1, 2)]
+        return 'M ' + ' L '.join(pts) + (' Z' if tag == 'polygon' else '')
     if tag == 'rect':
         x, y, w, h = (nombre(a.get(k)) for k in ('x', 'y', 'width', 'height'))
         r = min(nombre(a.get('rx')), w / 2, h / 2)

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -60 220 110" width="880" height="440">
+  <defs>
+    <style type="text/css">
+      /* Classes de couleurs des effets et du bidon (pas de dégradé) */
+      .effet-voix { fill: none; stroke: #f1f5f9; stroke-width: 1.3; stroke-linecap: round; }
+      .effet-goutte { fill: #7dd3fc; }
+      .effet-souffle { fill: #e2e8f0; fill-opacity: 0.72; }
+      .effet-vitesse { fill: #cbd5e1; fill-opacity: 0.65; }
+
+      .bidon-corps { fill: #e2e8f0; }
+      .bidon-bouchon { fill: #3b8cff; }
+
+      /* Ombres et reflets neutres semi-transparents */
+      .ombre { fill: #000000; fill-opacity: 0.22; }
+      .reflet { fill: #ffffff; fill-opacity: 0.18; }
+
+      /* Calque des pivots (à lire puis masquer par le code) */
+      .pivot-marker { fill: #ff00ff; stroke: #ffffff; stroke-width: 0.6; }
+    </style>
+  </defs>
+
+  
+  <rect id="fond-preview" x="-20" y="-60" width="220" height="110" fill="#0f1420" />
+
+  
+  
+  
+  
+  <g id="effet-voix" transform="translate(10, -25)">
+    <path class="effet-voix" d="M 1.5,-1.2 C 3.5,-2.5 5.2,-3.2 6.8,-3.5" />
+    <path class="effet-voix" d="M 2.0,0.4 C 4.5,0.2 6.8,0.2 9.0,0.5" />
+    <path class="effet-voix" d="M 1.5,1.8 C 3.4,3.0 5.0,3.8 6.5,4.3" />
+    <g class="pivots">
+      <circle id="pivot-effet-voix" class="pivot-marker" cx="0" cy="0" r="1.0" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="effet-goutte" transform="translate(55, -25)">
+    <path class="effet-goutte" d="M 0,-2.0 C 1.6,-0.5 2.0,0.6 1.8,1.3 C 1.5,2.0 0.8,2.2 0,2.2 C -0.8,2.2 -1.5,2.0 -1.8,1.3 C -2.0,0.6 -1.6,-0.5 0,-2.0 Z" />
+    <path class="ombre" d="M -1.5,1.2 C -0.6,1.8 0.8,1.8 1.6,1.2 C 1.4,1.9 0.7,2.2 0,2.2 C -0.7,2.2 -1.4,1.9 -1.5,1.2 Z" />
+    <path class="reflet" d="M -0.8,-0.6 C -0.3,-1.1 0.2,-1.1 0.4,-0.6 C 0.1,-0.7 -0.4,-0.7 -0.8,-0.6 Z" />
+    <g class="pivots">
+      <circle id="pivot-effet-goutte" class="pivot-marker" cx="0" cy="0" r="1.0" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="effet-souffle" transform="translate(95, -25)">
+    <circle class="effet-souffle" cx="2.2" cy="0.4" r="2.2" />
+    <circle class="effet-souffle" cx="4.8" cy="-0.6" r="2.6" />
+    <circle class="effet-souffle" cx="6.8" cy="0.8" r="1.8" />
+    <path class="reflet" d="M 3.5,-2.2 C 4.6,-3.1 6.0,-2.9 6.6,-1.8 C 5.5,-2.1 4.4,-2.1 3.5,-2.2 Z" />
+    <g class="pivots">
+      <circle id="pivot-effet-souffle" class="pivot-marker" cx="0" cy="0" r="1.0" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="effet-vitesse" transform="translate(120, -25)">
+    <path class="effet-vitesse" d="M 0,0 C 12,-1.2 28,-1.4 40,0 C 28,1.4 12,1.2 0,0 Z" />
+    <path class="reflet" d="M 8,-0.5 C 20,-1.1 32,-1.0 39,0 C 31,-0.4 19,-0.5 8,-0.5 Z" />
+    <g class="pivots">
+      <circle id="pivot-effet-vitesse" class="pivot-marker" cx="0" cy="0" r="1.0" />
+    </g>
+  </g>
+
+  
+  
+  
+  <g id="bidon-velo" transform="translate(45, 22)">
+    
+    <rect class="bidon-corps" x="-4.5" y="-12" width="9" height="12" rx="1.8" />
+    
+    <rect class="bidon-bouchon" x="-4.8" y="-15" width="9.6" height="3.2" rx="1.2" />
+    <rect class="bidon-bouchon" x="-1.5" y="-17.5" width="3" height="2.7" rx="1" />
+    
+    <path class="ombre" d="M -4.2,-3.5 C -1.5,-2.5 1.5,-2.5 4.2,-3.5 L 4.2,-1.5 C 4.2,-0.6 3.5,0 2.7,0 L -2.7,0 C -3.5,0 -4.2,-0.6 -4.2,-1.5 Z" />
+    <path class="reflet" d="M -3.2,-11.2 L -1.4,-11.2 L -1.4,-1.5 L -3.2,-1.5 Z" />
+    <g class="pivots">
+      <circle id="pivot-bidon-base" class="pivot-marker" cx="0" cy="0" r="1.2" />
+    </g>
+  </g>
+</svg>

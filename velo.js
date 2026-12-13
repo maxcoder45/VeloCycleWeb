@@ -115,11 +115,17 @@ const anim = {
     parle: 0,      // 0 à 1 : le partenaire est en train de parler (lissé)
     route: 0,      // distance pour le relief de la route (montées et descentes douces)
     gouttes: [], bouffees: [], prochaineGoutte: 0, prochaineBouffee: 0,
+    souffleJusqua: 0, // la bouche fait « o » pendant une expiration
+    objets: [],       // objets du bord de la route : { nom, x } (x : position sur la route)
+    prochainObjet: 0, spectateurs: false,
   },
 };
 // Remet le partenaire « frais » au départ d'une séance.
 function reveillerPartenaire(charge = 0.3) {
-  Object.assign(anim.vie, { charge, fatigue: 0, voix: 0, parle: 0, route: 0, gouttes: [], bouffees: [] });
+  Object.assign(anim.vie, {
+    charge, fatigue: 0, voix: 0, parle: 0, route: 0, gouttes: [], bouffees: [],
+    objets: [], prochainObjet: 0, spectateurs: false,
+  });
 }
 
 function majAnim(dt, enCours) {
@@ -216,27 +222,30 @@ function couleurClasse(classe, maillot) {
   }
 }
 // Dessine une pièce : son point `ancre` (coordonnées de la planche) placé en `pos`, tournée de `angle`.
-function dessinerPiece(nom, pos, angle = 0, { ancre = [0, 0], f = 1, maillot = '' } = {}) {
+function dessinerPiece(nom, pos, angle = 0, { ancre = [0, 0], f = 1, maillot = '', echelle = 1, alpha = 1 } = {}) {
   const piece = PIECES[nom];
-  if (!piece) return;
+  if (!piece || alpha <= 0) return;
   g.save();
   g.translate(pos[0], pos[1]);
   if (angle) g.rotate(angle);
+  if (echelle !== 1) g.scale(echelle, echelle);
   if (ancre[0] || ancre[1]) g.translate(-ancre[0], -ancre[1]);
   for (const forme of piece.formes) {
     const st = STYLES_PIECES[forme.c] || {};
     const p = chemin2D(forme.d);
     if (st.f) {
       // ombres et reflets : noir ou blanc semi-transparent, valables sur toutes les couleurs
-      g.globalAlpha = st.o ?? 1;
+      g.globalAlpha = (st.o ?? 1) * alpha;
       g.fillStyle = st.o !== undefined ? st.f : foncer(couleurClasse(forme.c, maillot) || st.f, f);
       g.fill(p);
       g.globalAlpha = 1;
     }
     if (st.s) {
+      g.globalAlpha = alpha;
       g.strokeStyle = foncer(st.s, f);
       g.lineWidth = st.w;
       g.stroke(p);
+      g.globalAlpha = 1;
     }
   }
   g.restore();
@@ -265,6 +274,10 @@ function dessinerVelo() {
     dessinerPiece(roue, c, rot, { ancre: c });
   }
   dessinerPiece('cadre-velo', [0, 0]);
+  // bidon dans son porte-bidon, sur le dessus du tube diagonal (du pédalier vers la potence)
+  const [px, py] = pivot('cadre-velo', 'potence'), a = Math.atan2(py, px);
+  const base = [px * 0.22 + Math.sin(a) * 6, py * 0.22 - Math.cos(a) * 6];
+  dessinerPiece('bidon-velo', base, a + Math.PI / 2);
   const [sx, sy] = VELO.selle, [tx, ty] = VELO.tigeSelle;
   const st = STYLES_PIECES['velo-tiges'];
   trait([[sx, sy], [sx + tx, sy + ty]], st.w, st.s);
@@ -359,71 +372,57 @@ function dessinerCycliste(angle) {
   dessinerJambe(hanche, angle, true, sil); // jambe proche
   dessinerPiece('tete-' + sil, centreTete, rotTete);
   if (sil === 'homme') dessinerPiece('cheveux-homme', centreTete, rotTete);
+  dessinerPiece(`bouche-${boucheDuMoment(v, vivant)}-${sil}`, centreTete, rotTete);
   dessinerPiece('casque-aero', centreTete, rotTete);
   // bras : la main (au bout de l'avant-bras) tient la prise
   const coude = ik(epaule[0], epaule[1], main[0], main[1], L.bras, avantBras, 1);
   dessinerPiece('bras-' + sil, epaule, angleDe(epaule, coude), { maillot });
   dessinerPiece('avant-bras-' + sil, coude, angleDe(coude, main) - Math.atan2(pm[1], pm[0]));
-  if (vivant) dessinerEffetsBD(centreTete, rotTete, v);
+  if (vivant) dessinerEffetsBD(centreTete, rotTete, v, sil);
+}
+
+// Bouche (pièces de l'illustrateur, dans le repère de la tête) : elle suit la voix et l'effort.
+function boucheDuMoment(v, vivant) {
+  if (!vivant) return 'fermee';
+  if (v.parle > 0.3) return v.voix > 0.42 ? 'ouverte' : v.voix > 0.14 ? 'mi' : 'fermee';
+  if (anim.t < anim.vie.souffleJusqua) return 'souffle';
+  const p = anim.pose;
+  if (v.charge > 0.85 || (p.debout > 0.5 && v.charge > 0.65) || v.fatigue > 0.8) return 'effort';
+  return 'fermee';
 }
 
 // Effets façon bande dessinée autour de la tête : lignes de voix, sueur, souffle.
-const BOUCHE = [10, 6]; // devant le bas du visage, dans le repère de la tête
-function dessinerEffetsBD(centre, rot, v) {
-  const bouche = versMonde(centre, rot, BOUCHE);
-  const t = anim.t;
-  // lignes de voix : trois petits arcs devant la bouche, qui battent avec la voix
+function dessinerEffetsBD(centre, rot, v, sil) {
+  const bouche = versMonde(centre, rot, pivot('bouche-fermee-' + sil, 'bouche'));
+  const t = anim.t, vie = anim.vie;
+  // lignes de voix : elles battent avec la voix
   if (v.parle > 0.03) {
-    g.save();
-    g.translate(bouche[0] + 3, bouche[1] - 3);
-    g.rotate(rot - 0.15);
-    g.lineCap = 'round';
-    g.strokeStyle = '#f4f6f9';
-    for (let i = 0; i < 3; i++) {
-      const a = (i - 1) * 0.6;
-      const r = 6 + 3 * v.voix + 2 * Math.sin(t * 9 + i * 1.7);
-      const lg = 9 + 7 * v.voix;
-      g.globalAlpha = v.parle * (0.7 + 0.3 * v.voix);
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(r * Math.cos(a), r * Math.sin(a));
-      g.lineTo((r + lg) * Math.cos(a), (r + lg) * Math.sin(a));
-      g.stroke();
-    }
-    g.restore();
+    const pos = versMonde(bouche, rot, [2.5, -1]);
+    dessinerPiece('effet-voix', pos, rot - 0.12, {
+      echelle: 1.5 + 0.9 * v.voix + 0.15 * Math.sin(t * 9),
+      alpha: v.parle * (0.75 + 0.25 * v.voix),
+    });
   }
-  // sueur : de petites gouttes qui partent du casque quand ça pousse fort ou que la fatigue est là
-  const vie = anim.vie;
+  // sueur : des gouttes qui partent du casque quand ça pousse fort ou que la fatigue est là
   const sueur = Math.max(0, v.charge - 0.65) * 2.5 + Math.max(0, v.fatigue - 0.45) * 1.6;
   if (sueur > 0 && anim.rpm > 0 && t > vie.prochaineGoutte) {
     const d = versMonde(centre, rot, [-2 + Math.random() * 8, -6 + Math.random() * 6]);
     vie.gouttes.push({ x: d[0], y: d[1], vx: -45 - Math.random() * 40, vy: -40 - Math.random() * 30, vie: 0.9 });
     vie.prochaineGoutte = t + (0.5 + Math.random() * 0.9) / Math.min(1.5, sueur);
   }
-  for (const q of vie.gouttes) {
-    g.globalAlpha = Math.min(1, q.vie * 2);
-    g.fillStyle = '#9fd4ff';
-    g.beginPath();
-    const a = Math.atan2(q.vy, q.vx);
-    g.ellipse(q.x, q.y, 4.5, 2.8, a, 0, 2 * Math.PI);
-    g.fill();
+  for (const q of vie.gouttes) { // la pointe de la goutte regarde d'où elle vient
+    dessinerPiece('effet-goutte', [q.x, q.y], Math.atan2(-q.vx, q.vy), { echelle: 1.5, alpha: Math.min(1, q.vie * 2) });
   }
   // souffle : une bouffée à chaque expiration quand il récupère après l'effort
   const pff = v.charge < 0.45 && v.fatigue > 0.1;
   if (pff && anim.rpm > 0 && v.parle < 0.1 && t > vie.prochaineBouffee) {
-    vie.bouffees.push({ x: bouche[0] + 2, y: bouche[1], vx: 22, vy: -6, r: 4, vie: 1.3 });
+    vie.bouffees.push({ x: bouche[0] + 1.5, y: bouche[1], vx: 22, vy: -6, r: 0, vie: 1.3 });
     vie.prochaineBouffee = t + Math.max(1.3, 3.6 - 2.2 * Math.min(1, v.charge * 0.8 + v.fatigue * 0.5));
+    vie.souffleJusqua = t + 0.6;
   }
   for (const b of vie.bouffees) {
-    g.globalAlpha = Math.min(1, Math.max(0, b.vie)) * 0.75;
-    g.fillStyle = '#e8eef8';
-    for (const [dx, dy, f] of [[0, 0, 1], [b.r * 0.9, -b.r * 0.3, 0.75], [b.r * 0.5, b.r * 0.5, 0.6]]) {
-      g.beginPath();
-      g.arc(b.x + dx, b.y + dy, b.r * f, 0, 2 * Math.PI);
-      g.fill();
-    }
+    dessinerPiece('effet-souffle', [b.x, b.y], 0, { echelle: 1 + (1.3 - b.vie) * 1.3, alpha: Math.min(1, Math.max(0, b.vie)) });
   }
-  g.globalAlpha = 1;
 }
 
 // Queue de cheval : une chaîne de points avec une petite physique (gravité, vent de la vitesse,
@@ -480,6 +479,32 @@ function dessinerQueueDeCheval(centre, rot) {
   }
   dessinerPiece('queue-de-cheval-femme', base, angleDe(pts[0], pts[1]));
 }
+// Plans du décor : [pièce, vitesse (route = 1), hauteur par rapport à l'horizon, taille]
+const PLANS = [['decor-montagnes', 0.04, -26, 0.8], ['decor-collines', 0.1, -14, 0.9], ['decor-campagne', 0.3, 2, 1]];
+const OBJETS = ['objet-arbre', 'objet-arbre', 'objet-sapin', 'objet-sapin', 'objet-sapin', 'objet-poteau', 'objet-poteau', 'objet-maison'];
+// Garnit le bord de la route à mesure qu'on avance, et oublie ce qui est passé.
+function majObjets(gauche, droite) {
+  const vie = anim.vie, d = anim.defil;
+  vie.droite = droite;
+  if (vie.prochainObjet < d + gauche) vie.prochainObjet = d + gauche + Math.random() * 200;
+  while (vie.prochainObjet < d + droite) {
+    vie.objets.push({ nom: OBJETS[Math.floor(Math.random() * OBJETS.length)], x: vie.prochainObjet });
+    vie.prochainObjet += 180 + Math.random() * 380;
+  }
+  vie.objets = vie.objets.filter((o) => o.x - d > gauche - 60);
+}
+// Un objet qui arrive par la droite : panneau avant une côte, spectateurs à la fin.
+function placerObjet(nom, ecart = 0) {
+  const x = anim.defil + (anim.vie.droite || 300) + 20 + ecart;
+  anim.vie.objets = anim.vie.objets.filter((o) => Math.abs(o.x - x) > 40); // pas d'arbre dans le panneau
+  anim.vie.objets.push({ nom, x });
+}
+function placerSpectateurs() {
+  if (anim.vie.spectateurs) return;
+  anim.vie.spectateurs = true;
+  for (const e of [0, 22, 48]) placerObjet('objet-spectateur', e);
+}
+
 function dessinerScene(largeur, hauteur, avecDecor = true) {
   // avec décor : écran d'entraînement ; sans décor : petit aperçu de la tenue, cadré serré
   const ech = avecDecor ? Math.min(largeur / 300, hauteur / 255) : Math.min(largeur / 190, hauteur / 185);
@@ -491,19 +516,18 @@ function dessinerScene(largeur, hauteur, avecDecor = true) {
     ciel.addColorStop(1, '#0d1322');
     g.fillStyle = ciel;
     g.fillRect(0, 0, largeur, hauteur);
-    // collines lointaines (parallaxe lente)
-    for (const [vit, haut, coul, amp] of [[0.04, 0.5, '#1a2643', 26], [0.1, 0.58, '#1f2d4d', 18]]) {
-      g.beginPath();
-      g.moveTo(0, hauteur);
-      for (let x = 0; x <= largeur; x += 8) {
-        const X = x / ech + anim.defil * vit;
-        g.lineTo(x, hauteur * haut - amp * ech * (0.6 * Math.sin(X / 90) + 0.4 * Math.sin(X / 37 + 1)));
-      }
-      g.lineTo(largeur, hauteur);
-      g.closePath();
-      g.fillStyle = coul;
-      g.fill();
+    // décor en plans (illustrations) : plus un plan est loin, plus il défile lentement
+    const horizon = oy + (SOL - 40) * ech; // bord lointain de la route, à plat
+    for (const [nom, vit, dy, taille] of PLANS) {
+      const y0 = horizon + dy * ech, e = ech * taille;
+      g.save();
+      g.translate(0, y0);
+      g.scale(e, e);
+      for (let x = -((anim.defil * vit) % 1200); x * e < largeur; x += 1200) dessinerPiece(nom, [x, 0]);
+      g.restore();
     }
+    g.fillStyle = STYLES_PIECES['decor-milieu'].f; // sous la campagne, jusqu'au bas : pas de trou quand la route penche
+    g.fillRect(0, horizon + 20 * ech, largeur, hauteur);
   }
 
   g.save();
@@ -537,21 +561,29 @@ function dessinerScene(largeur, hauteur, avecDecor = true) {
       g.fillRect(x, SOL - 6 + ((k * 7) % 13), 2, 1.2);
       g.fillRect(x + 17, SOL + 8 + ((k * 5) % 11), 2.5, 1.2);
     }
+    // objets du bord de la route (arbres, poteaux, panneau de côte, spectateurs) : sur l'accotement lointain
+    const gauche = -ox / ech - 60, droite = (largeur - ox) / ech + 60;
+    majObjets(gauche, droite);
+    for (const o of anim.vie.objets) {
+      const x = o.x - anim.defil;
+      const saut = o.nom === 'objet-spectateur' ? -Math.abs(Math.sin(anim.t * 5 + o.x)) * 3 : 0;
+      dessinerPiece(o.nom, [x, fond - 3 + saut], 0, { echelle: 0.9 });
+    }
     // bornes de l'autre côté de la route
     const pasB = 150, decB = anim.defil % pasB;
     for (let x = -750 - decB; x < 750; x += pasB) {
       trait([[x, fond - 4], [x, fond - 16]], 2.6, '#55617c');
       trait([[x, fond - 15], [x, fond - 11.5]], 2.6, '#ff9230');
     }
+    // premier plan : herbe et cailloux du bas-côté, plus rapides que la route
+    for (let x = -((anim.defil * 1.4) % 1200) - 1200; x < droite; x += 1200) dessinerPiece('decor-bas-cote', [x, pres + 34]);
     // lignes de vitesse en sprint
     if (anim.pose.sprint > 0.02) {
-      g.globalAlpha = anim.pose.sprint * 0.55;
       for (let k = 0; k < 7; k++) {
-        const y = -125 + k * 21;
+        const y = -125 + k * 21, lg = 30 + (k % 3) * 12;
         const x = -80 - ((anim.defil * 3 + k * 97) % 230);
-        trait([[x, y], [x - 30 - (k % 3) * 12, y]], 2.5, '#dfe6f5');
+        dessinerPiece('effet-vitesse', [x - lg, y], 0, { echelle: lg / 40, alpha: anim.pose.sprint * 0.9 });
       }
-      g.globalAlpha = 1;
     }
   } else {
     trait([[-90, SOL], [110, SOL]], 3, '#3a4560');
