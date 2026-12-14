@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Enregistre les phrases du partenaire (Antoine et Sylvie) avec edge-tts, voix neuronales de Microsoft.
+"""Enregistre les phrases du partenaire (Antoine et Sylvie) et les morceaux de l'annonceur (Thierry et Denise)
+avec edge-tts, voix neuronales de Microsoft.
 
 À installer une seule fois :
     python3 -m pip install edge-tts
@@ -14,7 +15,8 @@ Utilisation, depuis la racine du dépôt :
     python3 outils/generer_voix.py --essai-annonceur  # écouter les voix candidates pour l'annonceur
 
 Les phrases viennent de partenaire.js (tronc commun) et des fichiers de chaque appareil (partenaire-velo.js,
-partenaire-elliptique.js, partenaire-course.js). Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
+partenaire-elliptique.js, partenaire-course.js) ; les morceaux de l'annonceur, de annonceur.js (l'appli les
+assemble en annonces). Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
 début et à la fin, basses inutiles retirées, compression douce de la voix, puis volume mis au même niveau
 pour toutes les phrases (mesure EBU R128) avec un limiteur qui empêche toute saturation. Le script écrit ensuite voix/manifeste.js (la liste pour l'appli), la page
 d'écoute voix/ecoute.html, et change le numéro ?v= du manifeste dans index.html.
@@ -38,8 +40,11 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 DOSSIER = RACINE / 'voix'
 ESSAI = DOSSIER / 'essai'
-VOIX = {'antoine': 'fr-CA-AntoineNeural', 'sylvie': 'fr-CA-SylvieNeural'}
-NOMS = {'antoine': 'Antoine', 'sylvie': 'Sylvie'}
+VOIX = {'antoine': 'fr-CA-AntoineNeural', 'sylvie': 'fr-CA-SylvieNeural',
+        'thierry': 'fr-CA-ThierryNeural', 'denise': 'fr-FR-DeniseNeural'}
+NOMS = {'antoine': 'Antoine', 'sylvie': 'Sylvie', 'thierry': 'Thierry', 'denise': 'Denise'}
+PARTENAIRES = ['antoine', 'sylvie']
+ANNONCEURS = ['thierry', 'denise']
 CHAMP = {'antoine': 'a', 'sylvie': 's'}  # version accordée de la phrase, sinon « t »
 
 # Débit par moment : à peine plus vif pour les efforts, posé pour la récupération et les conseils.
@@ -50,13 +55,13 @@ DEBITS = {
     'recup': '-4%', 'conseil': '-2%',
 }
 # Moments pris pour l'essai d'écoute (une phrase de chacun, par voix).
-MOMENTS_ESSAI = ['departSeance', 'departEffort', 'cote', 'sprint', 'longEffort', 'dernier', 'finBloc', 'conseil']
+MOMENTS_ESSAI = ['departSeance', 'departEffort', 'cote', 'sprint', 'longEffort', 'dernier', 'finBloc', 'conseil', 'annonceur']
 NOMS_MOMENTS = {
     'departSeance': 'Départ de la séance', 'avantBloc': 'Avant un bloc', 'departEffort': "Départ d'un effort",
     'cote': 'Côte', 'sprint': 'Sprint', 'platDescente': 'Plat et descente', 'longEffort': 'Pendant un long effort',
     'finEffort': "Fin d'un long effort", 'miBloc': 'Mi-bloc', 'avantDernier': 'Avant-dernier',
     'dernier': 'Dernier effort', 'finBloc': 'Fin de bloc', 'recup': 'Récupération', 'conseil': 'Conseils de forme',
-    'finSeance': 'Fin de séance',
+    'finSeance': 'Fin de séance', 'annonceur': "Annonceur (morceaux assemblés par l'appli)",
 }
 # Nettoyage : silence coupé au début et à la fin, passe-haut léger, puis compression douce de la voix
 # (comme à la radio) : elle réduit l'écart entre les crêtes et le reste, pour que les voix aux crêtes
@@ -83,18 +88,29 @@ def lire_phrases():
     return phrases
 
 
+def lire_fragments():
+    texte = (RACINE / 'annonceur.js').read_text(encoding='utf-8')
+    debut = texte.index('FRAGMENTS_ANNONCEUR = [') + len('FRAGMENTS_ANNONCEUR = ')
+    return json.loads(texte[debut:texte.index('\n];', debut) + 2])
+
+
 def slug(texte):
     s = unicodedata.normalize('NFKD', texte).encode('ascii', 'ignore').decode().lower()
     return re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:36]
 
 
-def tous_les_clips(phrases):
+def tous_les_clips(phrases, fragments=None):
     clips = []
     for cat, liste in phrases.items():
         for e in liste:
-            for v in VOIX:
+            for v in PARTENAIRES:
                 t = e.get(CHAMP[v]) or e['t']
                 clips.append({'c': cat, 'id': e['id'], 'v': v, 't': t, 'f': f"{e['id'].lower()}-{slug(t)}-{v}.mp3"})
+    # annonceur : un clip par morceau et par voix ; le code vient du texte (il reste le même d'une fois à l'autre)
+    for t in (lire_fragments() if fragments is None else fragments):
+        code = 'AN-' + hashlib.sha1(t.encode('utf-8')).hexdigest()[:6].upper()
+        for v in ANNONCEURS:
+            clips.append({'c': 'annonceur', 'id': code, 'v': v, 't': t, 'f': f"an-{slug(t)}-{code[3:].lower()}-{v}.mp3"})
     return clips
 
 
@@ -176,7 +192,7 @@ td.id {{ color: #8fa0c2; width: 4rem; }}
 audio {{ width: 100%; height: 34px; margin-top: .3rem; }}
 </style></head><body>
 <h1>{html.escape(titre)}</h1>
-<p>Code de la phrase, puis la version d'Antoine et celle de Sylvie.
+<p>Code de la phrase, puis la version de chaque voix (partenaire : Antoine et Sylvie ; annonceur : Thierry et Denise).
 Pour refaire une phrase : <code>python3 outils/generer_voix.py --refaire CODE</code></p>
 <table><tr><th></th>{entetes}</tr>{''.join(lignes)}</table>
 </body></html>
@@ -309,10 +325,10 @@ def verifier_outils():
 
 def ecrire_manifeste(clips):
     presents = [c for c in clips if (DOSSIER / c['f']).exists()]
-    contenu = ("// Fichier généré par outils/generer_voix.py : la liste des phrases du partenaire enregistrées (dossier voix/).\n"
+    contenu = ("// Fichier généré par outils/generer_voix.py : les phrases du partenaire et les morceaux de l'annonceur enregistrés (dossier voix/).\n"
                'const CLIPS = [\n' + ''.join(f'  {json.dumps(c, ensure_ascii=False)},\n' for c in presents) + '];\n')
     (DOSSIER / 'manifeste.js').write_text(contenu, encoding='utf-8')
-    page_ecoute(presents, 'Cardio Coach Intérieur · voix du partenaire', DOSSIER / 'ecoute.html')
+    page_ecoute(presents, 'Cardio Coach Intérieur · voix enregistrées', DOSSIER / 'ecoute.html')
     # nouveau numéro pour le manifeste dans index.html : le téléphone ne garde pas l'ancienne liste en cache
     index = RACINE / 'index.html'
     version = hashlib.sha1(contenu.encode('utf-8')).hexdigest()[:8]
@@ -356,9 +372,8 @@ async def main():
             echantillon = []
             for v in voix:
                 for cat in MOMENTS_ESSAI:
-                    c = next((c for c in a_faire if c['v'] == v and c['c'] == cat), None)
-                    if c:
-                        echantillon.append(c)
+                    n = 4 if cat == 'annonceur' else 1
+                    echantillon += [c for c in a_faire if c['v'] == v and c['c'] == cat][:n]
             shutil.rmtree(ESSAI, ignore_errors=True)
             print(f"Essai d'écoute : {len(echantillon)} phrases…")
             await enregistrer_tout(echantillon, ESSAI)

@@ -15,6 +15,13 @@ ou **tapis de course** (V3.2).
 - Partenaire provisoire : il court sur la route, toujours en course lente (seule la couleur du maillot change ; un peu plus de rebond en course), avec une casquette ; le décor défile deux fois moins vite qu'au vélo, sans lignes de vitesse.
 - Pour l'essayer : `index.html?appareil=course`.
 
+## Annonceur enregistré (V3.4)
+- Deux voix au choix dans « Voix de l'annonceur » : **Thierry** (homme, Québec) et **Denise** (femme, France), voix neuronales de Microsoft ; les voix du téléphone restent offertes.
+- Sans choix mémorisé, l'appli prend Thierry : utile sur les appareils sans voix française (casque Quest 3, certains téléphones).
+- Les annonces changent avec la séance : l'appli les assemble à partir de **136 morceaux** enregistrés (`annonceur.js` : « Ensuite : », « Côte », « 5 fois », « 40 secondes », « Monte la résistance à 8 »…), avec de courts silences selon la ponctuation. Toutes les annonces des séances de l'appli (vélo, elliptique, course) sont couvertes.
+- Un nom ou un message d'un fichier JSON qui n'est pas enregistré est dit par la voix du téléphone si elle existe ; sinon, seuls les morceaux connus sont dits (le bandeau reste à l'écran).
+- Enregistrement : `python3 outils/generer_voix.py` (272 clips : 136 morceaux × 2 voix). Essai des voix candidates : `python3 outils/generer_voix.py --essai-annonceur`.
+
 ## Elliptique (V3.1)
 - Mêmes séances qu'au vélo, Tabata compris ; la consigne reste la **résistance** 1-10 (pas de rampe).
 - **Bras actifs** (poignées mobiles) à chaque effort, sauf un bloc d'effort sur trois en **jambes seules** (mains sur les poignées fixes).
@@ -26,6 +33,7 @@ ou **tapis de course** (V3.2).
 ## Fichiers
 - `index.html` : les écrans (accueil, entraînement, fin)
 - `style.css` : mise en page paysage, gros chiffres
+- `annonceur.js` : l'annonceur enregistré (Thierry ou Denise) : la liste des morceaux à enregistrer et leur assemblage en annonces
 - `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
 - `scene.js` : scène commune à tous les appareils : toile, outils de dessin des pièces, décor qui défile (plans, route, objets, spectateurs) et lignes de vitesse
 - `course.js` : module de l'appareil « tapis de course » (consignes Course / Récup, coureur provisoire)

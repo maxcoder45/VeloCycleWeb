@@ -336,7 +336,7 @@ const partenaire = {
   // À chaque image : dit le commentaire en attente quand la voie est libre.
   tic() {
     const t = performance.now();
-    if (telephoneParle()) this.finAnnonce = t;
+    if (telephoneParle() || (typeof annonceur !== 'undefined' && annonceur.parle())) this.finAnnonce = t;
     else if (this.telDepuis && t - this.telDepuis > 400) this.telDepuis = 0;
     const a = this.attente;
     if (!a) return;
@@ -361,7 +361,7 @@ const partenaire = {
       this.joues++;
     } else {
       texte = this.texte(tirerDans(`p-${cat}`, PARTENAIRE[cat], (e) => this.texte(e)));
-      coach.parler(texte, 'motive');
+      coach.parlerTelephone(texte, 'motive'); // jamais avec la voix de l'annonceur
       this.telDepuis = performance.now();
       this.auTelephone++;
     }
@@ -403,7 +403,13 @@ const coach = {
     };
     src.start();
   },
+  // L'annonceur enregistré (annonceur.js) d'abord, s'il est choisi ; sinon la voix du téléphone.
   parler(texte, ton) {
+    if (!texte) return;
+    if (typeof annonceur !== 'undefined' && annonceur.dire(texte, Boolean(this.voix))) return;
+    this.parlerTelephone(texte, ton);
+  },
+  parlerTelephone(texte, ton) {
     if (!('speechSynthesis' in window) || !texte) return;
     const u = new SpeechSynthesisUtterance(texte);
     if (this.voix) { u.voice = this.voix; u.lang = this.voix.lang; } else { u.lang = 'fr-CA'; }
@@ -412,7 +418,7 @@ const coach = {
     u.pitch = t.pitch;
     speechSynthesis.speak(u);
   },
-  parle() { return Boolean(this.clip) || telephoneParle(); },
+  parle() { return Boolean(this.clip) || telephoneParle() || (typeof annonceur !== 'undefined' && annonceur.parle()); },
   analyseur: null,
   mesure: null,
   niveau() { // niveau efficace de l'enregistrement en cours, ramené vers 0..1
@@ -426,6 +432,7 @@ const coach = {
     this.attente = [];
     if (this.clip) { const c = this.clip; this.clip = null; try { c.stop(); } catch (e) { /* déjà fini */ } }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (typeof annonceur !== 'undefined') annonceur.taire();
   },
 };
 

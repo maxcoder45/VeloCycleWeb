@@ -1,5 +1,5 @@
 'use strict';
-/* Cardio Coach Intérieur — application (V3.3)
+/* Cardio Coach Intérieur — application (V3.4)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js et scene.js (communs), velo.js (appareil) et gabarits.js. */
 
@@ -713,34 +713,31 @@ function surprendsMoi() {
   majChoixSeance();
 }
 
-/* ---------- Voix ---------- */
+/* ---------- Voix ----------
+   Annonceur : voix enregistrée (Thierry ou Denise, valeur « enr:thierry ») ou voix française du téléphone.
+   Sans choix mémorisé : Thierry, s'il est enregistré. */
 function remplirVoix() {
-  if (!('speechSynthesis' in window)) {
-    $('avis-voix').textContent = "La synthèse vocale n'est pas disponible dans ce navigateur.";
-    return;
-  }
-  const toutes = speechSynthesis.getVoices();
+  const telephone = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
   const langue = (v) => (v.lang || '').replace('_', '-').toLowerCase();
-  const fr = toutes.filter((v) => langue(v).startsWith('fr'));
+  const fr = telephone.filter((v) => langue(v).startsWith('fr'));
   const score = (v) => (langue(v) === 'fr-ca' ? 2 : 0) + (v.localService ? 1 : 0);
   fr.sort((a, b) => score(b) - score(a));
+  const enr = annonceur.disponibles();
   const sel = $('choix-voix');
   sel.innerHTML = '';
-  if (!fr.length) {
-    sel.add(new Option('Voix par défaut du téléphone', ''));
-    $('avis-voix').textContent = toutes.length
-      ? 'Aucune voix française trouvée : installe les données vocales françaises (Réglages Android › Synthèse vocale).'
-      : '';
-    coach.voix = null;
-    return;
-  }
+  for (const v of enr) sel.add(new Option(`${VOIX_ANNONCEUR[v]} (voix enregistrée)`, `enr:${v}`));
   for (const v of fr) sel.add(new Option(`${v.name} (${v.lang})${v.localService ? '' : ' · en ligne'}`, v.voiceURI));
+  if (!sel.options.length) sel.add(new Option('Voix par défaut du téléphone', ''));
   const memo = localStorage.getItem(CLE.voix);
-  const choisie = fr.find((v) => v.voiceURI === memo) || fr[0];
-  sel.value = choisie.voiceURI;
-  coach.voix = choisie;
-  $('avis-voix').textContent = choisie.localService ? ''
-    : "Cette voix utilise Internet : pour l'entraînement hors ligne, choisis une voix sans « en ligne ».";
+  sel.value = [...sel.options].some((o) => o.value === memo) ? memo : sel.options[0].value;
+  // la voix du téléphone sert aussi de relais pour ce que l'annonceur n'a pas enregistré
+  const tel = fr.find((v) => v.voiceURI === sel.value) || fr[0] || null;
+  coach.voix = tel;
+  const enregistree = sel.value.startsWith('enr:') ? sel.value.slice(4) : null;
+  if (enregistree !== annonceur.voix) annonceur.choisir(enregistree);
+  $('avis-voix').textContent = enregistree ? ''
+    : !fr.length ? (telephone.length || !enr.length ? 'Aucune voix française sur cet appareil : choisis une voix enregistrée.' : '')
+    : tel && !tel.localService ? "Cette voix utilise Internet : pour l'entraînement hors ligne, choisis une voix sans « en ligne »." : '';
 }
 
 /* ---------- Tenue ---------- */
@@ -926,14 +923,13 @@ $('masque').addEventListener('change', (e) => {
 });
 
 $('choix-voix').addEventListener('change', (e) => {
-  coach.voix = speechSynthesis.getVoices().find((v) => v.voiceURI === e.target.value) || null;
   localStorage.setItem(CLE.voix, e.target.value);
   remplirVoix();
 });
 $('tester-voix').addEventListener('click', () => {
   initAudio();
   bipCompte();
-  coach.dire("Voici l'annonceur : il décrit ta séance. Ton partenaire roule avec toi.", { prioritaire: true, force: true });
+  coach.dire("Voici l'annonceur : il décrit ta séance. Ton partenaire t'accompagne.", { prioritaire: true, force: true });
   partenaire.dire('departSeance', { force: true });
 });
 
@@ -987,10 +983,8 @@ $('btn-compris').addEventListener('click', () => {
   $('avertissement').classList.add('cache');
 });
 
-if ('speechSynthesis' in window) {
-  remplirVoix();
-  speechSynthesis.addEventListener?.('voiceschanged', remplirVoix);
-}
+remplirVoix();
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', remplirVoix);
 remplirChoixSeance();
 majChoixSeance();
 remplirTenue();
