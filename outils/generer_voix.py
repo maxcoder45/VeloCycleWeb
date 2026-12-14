@@ -12,7 +12,7 @@ Utilisation, depuis la racine du dépôt :
     python3 outils/generer_voix.py --voix sylvie      # une seule voix
     python3 outils/generer_voix.py --oui              # sans essai ni confirmation
 
-Les phrases viennent de partenaire.js. Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
+Les phrases viennent de partenaire.js (tronc commun) et de partenaire-velo.js. Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
 début et à la fin, basses inutiles retirées, compression douce de la voix, puis volume mis au même niveau
 pour toutes les phrases (mesure EBU R128) avec un limiteur qui empêche toute saturation. Le script écrit ensuite voix/manifeste.js (la liste pour l'appli), la page
 d'écoute voix/ecoute.html, et change le numéro ?v= du manifeste dans index.html.
@@ -67,9 +67,18 @@ CRETE = 0.84    # crête maximale (≈ −1,5 dB)
 SORTIE = ['-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame', '-q:a', '3']
 
 
+# Tronc commun d'abord, puis les phrases de chaque appareil (mêmes catégories : les listes s'ajoutent).
+FICHIERS_PHRASES = ['partenaire.js', 'partenaire-velo.js']
+
+
 def lire_phrases():
-    texte = (RACINE / 'partenaire.js').read_text(encoding='utf-8')
-    return json.loads(texte[texte.index('{'):texte.rindex('}') + 1])
+    phrases = {}
+    for nom in FICHIERS_PHRASES:
+        texte = (RACINE / nom).read_text(encoding='utf-8')
+        debut = texte.index('= {') + 2
+        for cat, liste in json.loads(texte[debut:texte.index('\n};', debut) + 2]).items():
+            phrases.setdefault(cat, []).extend(liste)
+    return phrases
 
 
 def slug(texte):
@@ -196,7 +205,7 @@ def ecrire_manifeste(clips):
     contenu = ("// Fichier généré par outils/generer_voix.py : la liste des phrases du partenaire enregistrées (dossier voix/).\n"
                'const CLIPS = [\n' + ''.join(f'  {json.dumps(c, ensure_ascii=False)},\n' for c in presents) + '];\n')
     (DOSSIER / 'manifeste.js').write_text(contenu, encoding='utf-8')
-    page_ecoute(presents, 'Vélo coach · voix du partenaire', DOSSIER / 'ecoute.html')
+    page_ecoute(presents, 'Cardio Coach Intérieur · voix du partenaire', DOSSIER / 'ecoute.html')
     # nouveau numéro pour le manifeste dans index.html : le téléphone ne garde pas l'ancienne liste en cache
     index = RACINE / 'index.html'
     version = hashlib.sha1(contenu.encode('utf-8')).hexdigest()[:8]
@@ -242,7 +251,7 @@ async def main():
             print(f"Essai d'écoute : {len(echantillon)} phrases…")
             await enregistrer_tout(echantillon, ESSAI)
             page = ESSAI / 'ecoute.html'
-            page_ecoute(echantillon, "Vélo coach · essai d'écoute", page)
+            page_ecoute(echantillon, "Cardio Coach Intérieur · essai d'écoute", page)
             print(f'\nÉcoute l\'essai dans ton navigateur : {page}')
             webbrowser.open(page.as_uri())
             if not demander(f'Ça te convient ? Enregistrer les {len(a_faire)} phrases ? (o/n) '):

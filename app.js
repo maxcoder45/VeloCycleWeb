@@ -1,7 +1,7 @@
 'use strict';
-/* Vélo coach — application (V2.3)
+/* Cardio Coach Intérieur — application (V3.0)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
-   S'appuie sur moteur.js (commun), velo.js (appareil) et gabarits.js. */
+   S'appuie sur moteur.js et scene.js (communs), velo.js (appareil) et gabarits.js. */
 
 /* ============================================================
    Constantes
@@ -15,6 +15,7 @@ const CLE = {
   type: 'velo.type', durees: 'velo.durees', dureeCardio: 'velo.dureeCardio', dureeSurprise: 'velo.dureeSurprise',
   echauf: 'velo.echauf', calme: 'velo.calme', perso: 'velo.perso',
   silhouette: 'velo.silhouette', cheveux: 'velo.cheveux', partenaire: 'velo.partenaire',
+  appareil: 'velo.appareil', // les clés gardent le préfixe « velo. » : les réglages déjà faits sont conservés
 };
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
 const APPUI_LONG = 500;  // ms : appui long pour mettre en pause
@@ -808,6 +809,17 @@ $('choix-gabarit').addEventListener('change', (e) => {
   memoriserChoix();
   majChoixSeance();
 });
+// Choix de l'appareil : seul le vélo existe pour l'instant (elliptique et course : « bientôt »).
+// Un autre appareil rechargera la page avec son module ; le choix est retenu pour la prochaine fois.
+for (const b of $('choix-appareil').children) {
+  b.classList.toggle('choisi', b.dataset.appareil === APPAREIL.id);
+  b.addEventListener('click', () => {
+    if (b.disabled || b.dataset.appareil === APPAREIL.id) return;
+    localStorage.setItem(CLE.appareil, b.dataset.appareil);
+    location.reload();
+  });
+}
+localStorage.setItem(CLE.appareil, APPAREIL.id);
 for (const b of $('onglets').children) {
   b.addEventListener('click', () => {
     choix.type = b.dataset.type;

@@ -45,6 +45,8 @@ select { background: #0f1729; border: 1px solid #2c3a5c; border-radius: 10px; pa
 .segmente button { border-radius: 0; padding: .55em .9em; background: none; }
 .segmente button.choisi { background: var(--accent); color: #062312; font-weight: 700; }
 .segmente button:disabled { opacity: .35; }
+.appareils button { flex: 1; font-size: 1.05rem; }
+.appareils small { display: block; font-size: .7rem; font-weight: 400; }
 .ligne-boutons { display: flex; gap: 12px; }
 .ligne-boutons .principal { flex: 1; }
 .ligne-boutons button { white-space: nowrap; }

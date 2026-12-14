@@ -1,20 +1,23 @@
 # VeloCycleWeb
-Page Web Coach velocycle
+**Cardio Coach Intérieur** (anciennement « Vélo coach »)
 
 
-Page web (HTML + JavaScript, sans framework) qui guide une séance de vélo stationnaire,
-téléphone en paysage sur le guidon.
+Page web (HTML + JavaScript, sans framework) qui guide une séance d'entraînement à l'intérieur,
+téléphone en paysage sur l'appareil. L'appareil se choisit à l'accueil : **vélo** stationnaire pour l'instant ;
+l'**elliptique** et le **tapis de course** arrivent (V3.1 et V3.2), affichés « bientôt ».
 
 ## Fichiers
 - `index.html` : les écrans (accueil, entraînement, fin)
 - `style.css` : mise en page paysage, gros chiffres
 - `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
-- `velo.js` : module de l'appareil « vélo » (terrains, conseils de forme, tenue, animation)
+- `scene.js` : scène commune à tous les appareils : toile, outils de dessin des pièces, décor qui défile (plans, route, objets, spectateurs) et lignes de vitesse
+- `velo.js` : module de l'appareil « vélo » (terrains, tenue, animation et dessin du cycliste sur son vélo) ; il fournit `APPAREIL`, dont `APPAREIL.dessinerPartenaire` appelé par `scene.js`
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
 - `illustrations/decor.svg` (plans du décor, objets du bord de la route) et `illustrations/effets.svg` (lignes de voix, goutte, souffle, vitesse, bidon), `illustrations/mains.svg` (mains au guidon, pouce levé) ; les bouches sont dans `homme.svg` et `femme.svg`
 - `pieces.js` : ces illustrations converties pour l'animation ; généré par `python3 outils/svg_vers_js.py`, à relancer après chaque modification d'un SVG
 - `cardio.js` : ceinture cardio Bluetooth (service standard « Heart Rate ») : pouls affiché, témoin de connexion, reconnexion
-- `partenaire.js` : les phrases du partenaire (Antoine ou Sylvie), par moment : départ, avant un bloc, côte, sprint, dernier, fin de bloc, récup, conseils de forme…
+- `partenaire.js` : les phrases du partenaire (Antoine ou Sylvie), par moment, communes à tous les appareils : départ, avant un bloc, sprint, dernier, fin de bloc, récup…
+- `partenaire-velo.js` : les phrases propres au vélo (côtes, plat et descentes, conseils de pédalage, et celles qui parlent de rouler ou de pédaler) ; ajoutées au tronc commun par `velo.js`
 - `voix/` : ces phrases enregistrées en MP3, leur liste `voix/manifeste.js` et la page d'écoute `voix/ecoute.html` ; générés par `outils/generer_voix.py` (voir plus bas)
 - `gabarits.js` : 40/20, Tabata, séances types « N × (effort / récup) », Personnaliser, Cardio et « Surprends-moi »
 - `app.js` : déroulement de la séance, pause, accueil et réglages
@@ -39,7 +42,7 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=si
 - Case **Partenaire qui commente** à l'accueil. Ce qu'il dit s'affiche aussi dans le bandeau. À la fin, le nombre de commentaires joués (enregistrés, ou avec la voix du téléphone).
 
 ## Voix enregistrées du partenaire (edge-tts)
-Les phrases de `partenaire.js` sont enregistrées avec les voix neuronales de Microsoft (Antoine et Sylvie, français du Canada). À lancer sur un ordinateur relié à Internet :
+Les phrases de `partenaire.js` et `partenaire-velo.js` sont enregistrées avec les voix neuronales de Microsoft (Antoine et Sylvie, français du Canada). À lancer sur un ordinateur relié à Internet :
 ```
 python3 -m pip install edge-tts      # une seule fois, avec le même Python que la ligne suivante
 winget install ffmpeg                # une seule fois (Mac : brew install ffmpeg)
@@ -49,7 +52,7 @@ python3 outils/generer_voix.py       # essai d'écoute, confirmation, puis tout 
 - Chaque phrase est **nettoyée** avec ffmpeg : silence coupé, basses inutiles retirées, compression douce de la voix, même volume pour toutes (−16 LUFS), limiteur contre la saturation. L'appli les joue telles quelles.
 - Le script écrit `voix/manifeste.js`, la page d'écoute `voix/ecoute.html` (toutes les phrases, Antoine et Sylvie côte à côte) et change lui-même le `?v=` du manifeste dans `index.html`. Il reste à pousser `voix/` et `index.html`.
 - `--refaire CF17` refait une phrase (par son code ou son texte) ; `--tout` refait tout ; `--voix sylvie` une seule voix.
-- Après une modification de `partenaire.js`, le relancer : seules les phrases nouvelles ou modifiées sont enregistrées, les fichiers inutiles sont supprimés.
+- Après une modification de `partenaire.js` ou `partenaire-velo.js`, le relancer : seules les phrases nouvelles ou modifiées sont enregistrées, les fichiers inutiles sont supprimés.
 - Sans enregistrements, le partenaire parle avec la voix du téléphone.
 
 ## Pendant la séance
@@ -82,6 +85,7 @@ python3 outils/generer_voix.py       # essai d'écoute, confirmation, puis tout 
 - `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
 
 ## Accueil
+- En haut : le choix de l'**appareil** (Vélo ; Elliptique et Course « bientôt »), retenu sur le téléphone.
 - Onglet **Intervalles** :
   - 40/20 (10 à 45 min) et Tabata (5 à 30 min) ;
   - huit séances types à durée fixe, « 10 × (1 min / 3 min) », etc. : effort en rouge, récupération en bleu ;

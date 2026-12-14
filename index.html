@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d1322">
-<title>Vélo coach</title>
-<link rel="stylesheet" href="style.css?v=2.13.2">
+<title>Cardio Coach Intérieur</title>
+<link rel="stylesheet" href="style.css?v=3.0">
 </head>
 <body>
 
@@ -13,7 +13,12 @@
 <section id="accueil" class="ecran actif">
   <div class="accueil-grille">
     <div class="colonne">
-      <h1>Vélo coach</h1>
+      <h1>Cardio Coach Intérieur</h1>
+      <div class="segmente appareils" id="choix-appareil">
+        <button data-appareil="velo">Vélo</button>
+        <button data-appareil="elliptique" disabled>Elliptique <small>bientôt</small></button>
+        <button data-appareil="course" disabled>Course <small>bientôt</small></button>
+      </div>
       <div class="carte">
         <div class="onglets" id="onglets">
           <button data-type="intervalles">Intervalles</button>
@@ -197,13 +202,15 @@
 
 <div id="tourner">Tourne ton téléphone en mode paysage ↻</div>
 
-<script src="partenaire.js?v=2.13.2"></script>
+<script src="partenaire.js?v=3.0"></script>
+<script src="partenaire-velo.js?v=3.0"></script>
 <script src="voix/manifeste.js?v=92b946eb"></script>
-<script src="moteur.js?v=2.13.2"></script>
-<script src="pieces.js?v=2.13.2"></script>
-<script src="velo.js?v=2.13.2"></script>
-<script src="gabarits.js?v=2.13.2"></script>
-<script src="cardio.js?v=2.13.2"></script>
-<script src="app.js?v=2.13.2"></script>
+<script src="moteur.js?v=3.0"></script>
+<script src="pieces.js?v=3.0"></script>
+<script src="scene.js?v=3.0"></script>
+<script src="velo.js?v=3.0"></script>
+<script src="gabarits.js?v=3.0"></script>
+<script src="cardio.js?v=3.0"></script>
+<script src="app.js?v=3.0"></script>
 </body>
 </html>

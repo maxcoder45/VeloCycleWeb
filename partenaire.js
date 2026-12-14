@@ -1,12 +1,12 @@
-// Phrases du partenaire (Antoine ou Sylvie), par moment. Révisées dans le document « Vélo coach · Phrases du partenaire (V2.8) ».
+// Phrases du partenaire (Antoine ou Sylvie), par moment : le tronc commun, dit sur tous les appareils.
+// Les phrases propres à un appareil sont dans partenaire-velo.js (et, plus tard, partenaire-course.js, partenaire-elliptique.js).
+// Révisées dans le document « Vélo coach · Phrases du partenaire (V2.8) ».
 // t : phrase dite par les deux ; a / s : versions d'Antoine et de Sylvie quand la phrase s'accorde selon qui parle.
 // Le contenu entre accolades est du JSON strict : il est lu aussi par outils/generer_voix.py.
 const PARTENAIRE = {
   "departSeance": [
-    {"id": "DS1", "t": "Salut ! On roule ensemble aujourd'hui ?"},
     {"id": "DS2", "t": "Allô ! Prends ta place, on part tranquille."},
     {"id": "DS3", "t": "Bon, on se fait une belle séance ?"},
-    {"id": "DS4", "a": "Content de rouler avec toi !", "s": "Contente de rouler avec toi !"},
     {"id": "DS5", "t": "J'avais hâte ! On y va ?"},
     {"id": "DS6", "t": "On commence doucement, on a tout notre temps."},
     {"id": "DS7", "t": "Laisse ta journée à la porte, c'est notre moment."},
@@ -15,7 +15,6 @@ const PARTENAIRE = {
     {"id": "DS10", "t": "On réveille les jambes, pas de presse."},
     {"id": "DS11", "a": "Je suis prêt, et toi ?", "s": "Je suis prête, et toi ?"},
     {"id": "DS12", "t": "Une bouteille d'eau pas loin ? Moi j'ai la mienne."},
-    {"id": "DS13", "t": "Aujourd'hui, on roule ensemble du début à la fin."},
     {"id": "DS14", "t": "Hey ! Ça fait plaisir de te revoir."},
     {"id": "DS15", "t": "Bon, on se met en marche."}
   ],
@@ -55,28 +54,9 @@ const PARTENAIRE = {
     {"id": "DE17", "t": "Allez hop !"},
     {"id": "DE18", "t": "Attaque !"}
   ],
-  "cote": [
-    {"id": "CO1", "t": "Ouh, une côte ! On grimpe ensemble ?"},
-    {"id": "CO2", "t": "Je la vois d'ici… elle a l'air longue."},
-    {"id": "CO3", "t": "Moi je me lève un peu. Toi, fais comme tu le sens."},
-    {"id": "CO4", "t": "Ça monte ! Petit à petit."},
-    {"id": "CO5", "t": "Je sens mes mollets. Toi ?"},
-    {"id": "CO6", "t": "Un coup de pédale à la fois."},
-    {"id": "CO7", "t": "Pas de presse, on grimpe."},
-    {"id": "CO8", "t": "Regarde pas en haut, regarde la route."},
-    {"id": "CO9", "t": "Le sommet s'en vient !"},
-    {"id": "CO10", "t": "On l'aura, cette côte-là !"},
-    {"id": "CO11", "t": "Ça tire dans les cuisses… c'est bon signe."},
-    {"id": "CO12", "t": "Grimpe à ton rythme, je reste avec toi."},
-    {"id": "CO13", "t": "Allez, on monte !"},
-    {"id": "CO14", "t": "Elle est raide, mais on est plus forts qu'elle."},
-    {"id": "CO15", "t": "Encore un petit bout, après ça redescend."},
-    {"id": "CO16", "t": "Ouf, celle-là, elle se mérite !"}
-  ],
   "sprint": [
     {"id": "SP1", "t": "Sprint ! Vide le réservoir !"},
     {"id": "SP2", "t": "Vite, vite, vite !"},
-    {"id": "SP3", "t": "Pédale, pédale, pédale !"},
     {"id": "SP4", "t": "Full gaz !"},
     {"id": "SP5", "t": "On fait la course ?"},
     {"id": "SP6", "t": "Rattrape-moi si tu peux !"},
@@ -88,20 +68,6 @@ const PARTENAIRE = {
     {"id": "SP12", "t": "Le plus vite possible !"},
     {"id": "SP13", "t": "Go, go, go, go !"},
     {"id": "SP14", "t": "Tu voles, là !"}
-  ],
-  "platDescente": [
-    {"id": "PD1", "t": "Belle route plate, on garde le rythme."},
-    {"id": "PD2", "t": "Ah, du plat ! On respire."},
-    {"id": "PD3", "t": "Une descente ! On récupère un peu."},
-    {"id": "PD4", "t": "Ça descend, profites-en."},
-    {"id": "PD5", "t": "Wouhou ! Ça roule vite !"},
-    {"id": "PD6", "t": "Le vent dans la face, j'adore ça."},
-    {"id": "PD7", "t": "On se laisse rouler un peu."},
-    {"id": "PD8", "t": "Faux-plat… ça a l'air de rien, mais ça travaille."},
-    {"id": "PD9", "t": "Ça monte à peine, on garde la pression."},
-    {"id": "PD10", "t": "Belle vue d'ici, hein ?"},
-    {"id": "PD11", "t": "Route tranquille, on jase un peu ?"},
-    {"id": "PD12", "t": "En bas de la descente, ça repart."}
   ],
   "longEffort": [
     {"id": "LE1", "t": "On est bien, là."},
@@ -117,7 +83,6 @@ const PARTENAIRE = {
     {"id": "LE11", "a": "Je suis fatigué, mais je lâche pas !", "s": "Je suis fatiguée, mais je lâche pas !"},
     {"id": "LE12", "t": "Tu fais une belle job !"},
     {"id": "LE13", "t": "Garde le rythme, c'est toi le boss."},
-    {"id": "LE14", "t": "Pense à rien, juste à pédaler."},
     {"id": "LE15", "t": "J'ai les cuisses en feu !"},
     {"id": "LE16", "t": "On est plus forts que ça !"}
   ],
@@ -187,35 +152,13 @@ const PARTENAIRE = {
     {"id": "RE9", "t": "Ouf… j'en avais besoin."},
     {"id": "RE10", "t": "Petit répit, on l'a mérité."},
     {"id": "RE11", "t": "Secoue un peu les épaules, ça détend."},
-    {"id": "RE12", "t": "On récupère, mais on arrête pas de pédaler."},
     {"id": "RE13", "t": "Respire lentement, par le nez."},
     {"id": "RE14", "t": "C'est le moment de boire."},
     {"id": "RE15", "t": "Belle récup, on se prépare pour la suite."}
   ],
-  "conseil": [
-    {"id": "CF1", "t": "Moi je relâche les épaules… fais pareil !"},
-    {"id": "CF2", "t": "On respire par le ventre, tranquillement."},
-    {"id": "CF3", "t": "Desserre les mains sur le guidon, comme moi."},
-    {"id": "CF4", "t": "Garde le dos long, la tête haute."},
-    {"id": "CF5", "t": "Pédale en rond, pas juste en poussant."},
-    {"id": "CF6", "t": "Les genoux bien droits, dans l'axe des pieds."},
-    {"id": "CF7", "t": "Pense à boire, moi j'ai soif !"},
-    {"id": "CF8", "t": "Regarde devant, pas tes pieds."},
-    {"id": "CF9", "t": "La mâchoire relâchée, ça aide."},
-    {"id": "CF10", "t": "Inspire par le nez, souffle par la bouche."},
-    {"id": "CF11", "t": "Le haut du corps calme, les jambes travaillent."},
-    {"id": "CF12", "t": "Laisse tomber les épaules loin des oreilles."},
-    {"id": "CF13", "t": "Respire avec le coup de pédale."},
-    {"id": "CF14", "t": "Les coudes un peu pliés, comme des amortisseurs."},
-    {"id": "CF15", "t": "Les pieds stables sur les pédales, sans crisper les orteils."},
-    {"id": "CF16", "t": "Tu peux sourire, ça aide, je te jure !"},
-    {"id": "CF17", "t": "Engage tes abdos. Le dos droit."},
-    {"id": "CF18", "t": "Écoute ton corps, c'est lui le patron."}
-  ],
   "finSeance": [
     {"id": "FS1", "t": "Bravo ! On l'a fait !"},
     {"id": "FS2", "a": "Séance terminée ! Je suis vidé.", "s": "Séance terminée ! Je suis vidée."},
-    {"id": "FS3", "t": "Merci d'avoir roulé avec moi !"},
     {"id": "FS4", "t": "À la prochaine, on remet ça !"},
     {"id": "FS5", "t": "Prends le temps de t'étirer, moi c'est ce que je fais."},
     {"id": "FS6", "a": "T'as été solide, je suis fier de toi !", "s": "T'as été solide, je suis fière de toi !"},
@@ -229,3 +172,8 @@ const PARTENAIRE = {
     {"id": "FS14", "t": "Mission accomplie !"}
   ]
 };
+
+// Ajoute les phrases d'un appareil à celles du tronc commun (mêmes catégories, mêmes identifiants de clips).
+function ajouterPhrases(phrases) {
+  for (const [cat, liste] of Object.entries(phrases)) PARTENAIRE[cat] = (PARTENAIRE[cat] || []).concat(liste);
+}
