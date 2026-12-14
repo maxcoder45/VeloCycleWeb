@@ -84,11 +84,12 @@ function decouper4020(sec, alea) {
   return options[alea ? Math.floor(alea() * Math.min(2, options.length)) : 0];
 }
 
-function fabriquer4020(sec, graine) {
+// forme : '40-20', '30-30' (gabarit du tapis, à la place du Tabata) ou rien (Surprends-moi : au hasard)
+function fabriquer4020(sec, graine, forme) {
   const alea = hasard(graine);
   const d = decouper4020(sec, graine ? alea : null);
   if (!d) return null;
-  const trenteTrente = graine !== 0 && alea() < 0.35;
+  const trenteTrente = forme ? forme === '30-30' : graine !== 0 && alea() < 0.35;
   const [effort, recup] = trenteTrente ? [30, 30] : [40, 20];
   const ordre = graine === 0 ? ['plat', 'cote', 'vitesse'] : melanger(Object.keys(STYLES_4020), alea);
   const styles = Array.from({ length: d.k }, (_, i) => ordre[i % ordre.length]);
@@ -99,10 +100,11 @@ function fabriquer4020(sec, graine) {
   let resteRepos = d.k > 1 ? sec - d.k * d.p * 60 - reposBase * (d.k - 1) : 0;
   styles.forEach((st, i) => {
     const seg = STYLES_4020[st].seg;
+    const nom = APPAREIL.nomEffort || seg.nom; // course : tous les blocs s'appellent « Course »
     corps.push({
       repeter: d.p,
-      nom: `${seg.nom} · ${d.p} × ${effort}/${recup}`,
-      nomParle: `${seg.nom}, ${d.p} fois ${effort} secondes`,
+      nom: `${nom} · ${d.p} × ${effort}/${recup}`,
+      nomParle: `${nom}, ${d.p} fois ${effort} secondes`,
       segments: [
         { ...seg, duree: effort },
         { nom: 'Récupération', duree: recup, terrain: 'plat', effort: 2, resistance: 3, zone: 2 },
@@ -112,7 +114,8 @@ function fabriquer4020(sec, graine) {
   });
   return {
     nom: `${nomSeance} · ${Math.round(sec / 60)} min`,
-    description: `${d.k > 1 ? `${d.k} blocs de ` : ''}${d.p} × ${effort}/${recup} : ${styles.map((s) => STYLES_4020[s].libelle).join(', ')}.`,
+    description: `${d.k > 1 ? `${d.k} blocs de ` : ''}${d.p} × ${effort}/${recup}`
+      + (APPAREIL.nomEffort ? ' : course et récup.' : ` : ${styles.map((s) => STYLES_4020[s].libelle).join(', ')}.`),
     corps,
   };
 }
@@ -163,7 +166,8 @@ function blocIntervalles({ n, effort, recup, nivEffort = 'difficile', nivRecup =
   return {
     repeter: n,
     nom: `${n} × (${dureeCourte(effort)} / ${dureeCourte(recup)})`,
-    nomParle: `Effort ${(NIVEAUX[nivEffort] || 'difficile').toLowerCase()}, ${n} fois ${dureeParlee(effort)}`,
+    nomParle: APPAREIL.nomEffort ? `${APPAREIL.nomEffort}, ${n} fois ${dureeParlee(effort)}`
+      : `Effort ${(NIVEAUX[nivEffort] || 'difficile').toLowerCase()}, ${n} fois ${dureeParlee(effort)}`,
     segments,
   };
 }
@@ -187,7 +191,8 @@ function fabriquerIntervalles(t, nom) {
     nom: nom || texteIntervalles(t),
     // titre en couleur sur l'accueil : effort en rouge, récupération en bleu
     titre: { avant: nom ? `${nom.split(' · ')[0]} · ` : '', n: t.n, effort: dureeCourte(t.effort), recup: dureeCourte(t.recup) },
-    description: `Effort ${N.toLowerCase()} ${dureeCourte(t.effort)}, récupération ${R.toLowerCase()} ${dureeCourte(t.recup)}.`,
+    description: APPAREIL.sansNiveaux ? `Course ${dureeCourte(t.effort)}, récup ${dureeCourte(t.recup)}.`
+      : `Effort ${N.toLowerCase()} ${dureeCourte(t.effort)}, récupération ${R.toLowerCase()} ${dureeCourte(t.recup)}.`,
     corps: [blocIntervalles(t)],
   };
 }
@@ -207,6 +212,7 @@ function fabriquerCardio(sec) {
 /* ---------- Catalogue de l'onglet Intervalles ---------- */
 const GABARITS = {
   '40-20':  { nom: '40/20', durees: [10, 15, 20, 30, 45], fabriquer: (sec, graine) => fabriquer4020(sec, graine) },
+  '30-30':  { nom: '30/30', durees: [10, 15, 20, 30, 45], fabriquer: (sec, graine) => fabriquer4020(sec, graine, '30-30') },
   'tabata': { nom: 'Tabata', durees: [5, 10, 15, 20, 30], fabriquer: (sec, graine) => fabriquerTabata(sec, graine) },
 };
 for (const t of TYPES) GABARITS[t.id] = { nom: texteIntervalles(t), type: t, fabriquer: () => fabriquerIntervalles(t) };
@@ -234,7 +240,8 @@ function fabriquerSurprise(minutes, graine, echauf, calme) {
   const p4020 = fabriquer4020(corps, graine);
   if (p4020) familles.push(() => ({ piece: p4020, surplus: 0 }));
   const tab = Math.floor(corps / 300) * 300;
-  if (tab >= 300) familles.push(() => ({ piece: fabriquerTabata(tab, graine), surplus: corps - tab }));
+  const avecTabata = (APPAREIL.gabarits || ['tabata']).includes('tabata'); // pas de Tabata sur le tapis
+  if (tab >= 300 && avecTabata) familles.push(() => ({ piece: fabriquerTabata(tab, graine), surplus: corps - tab }));
   const types = [];
   for (const t of TYPES) {
     const n = Math.min(t.n, Math.floor(corps / (t.effort + t.recup)));

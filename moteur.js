@@ -74,6 +74,7 @@ function normaliserSegment(s) {
     sens: s.sens === 'arriere' ? 'arriere' : s.sens === 'avant' ? 'avant' : null,
   };
   seg.intensite = intensite(seg);
+  if (APPAREIL.adapterSegment) APPAREIL.adapterSegment(seg); // course : noms Course / Récup, 30 s au moins
   return seg;
 }
 

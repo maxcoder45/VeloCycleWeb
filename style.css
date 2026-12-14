@@ -187,6 +187,7 @@ body.masque .col-droite { display: none; }
 .perso-titre { width: 6.5em; flex: none; color: var(--doux); font-size: .9rem; font-weight: 600; }
 .perso-titre.rouge { color: #ff5a5a; }
 .perso-titre.bleu { color: #5aa2ff; }
+body.sans-niveaux #perso-nivEffort, body.sans-niveaux #perso-nivRecup { display: none; }
 .pas { display: flex; align-items: center; gap: 12px; }
 .pas button { padding: .3em .9em; font-size: 1.2rem; }
 .pas b { min-width: 2ch; text-align: center; font-size: 1.2rem; }

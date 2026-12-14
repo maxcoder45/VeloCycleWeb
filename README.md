@@ -3,8 +3,17 @@
 
 
 Page web (HTML + JavaScript, sans framework) qui guide une séance d'entraînement à l'intérieur,
-téléphone en paysage sur l'appareil. L'appareil se choisit à l'accueil : **vélo** stationnaire ou **elliptique** (V3.1) ;
-le **tapis de course** arrive (V3.2), affiché « bientôt ».
+téléphone en paysage sur l'appareil. L'appareil se choisit à l'accueil : **vélo** stationnaire, **elliptique** (V3.1)
+ou **tapis de course** (V3.2).
+
+## Course sur tapis (V3.2)
+- Deux consignes seulement : **Course** ou **Récup** (marche rapide ou footing léger), en gros à la place de la résistance. Ni allure, ni vitesse, ni pente : chacun·e règle son tapis.
+- L'échauffement (footing léger) et le retour au calme gardent leur nom ; couleurs : vert à l'échauffement, bleu en récup, orange ou rouge en course.
+- Le tapis met 5 à 15 s à changer de vitesse : l'étape suivante est annoncée **15 s avant** (10 s au vélo), une course dure au moins 30 s, et le **Tabata** est remplacé par le **30/30**.
+- Personnaliser : répétitions et durées seulement (sans les niveaux).
+- Au départ, l'annonceur rappelle de brancher la **pince d'arrêt d'urgence**.
+- Partenaire provisoire : il court sur la route, toujours en course lente (seule la couleur du maillot change ; un peu plus de rebond en course), avec une casquette ; le décor défile deux fois moins vite qu'au vélo, sans lignes de vitesse.
+- Pour l'essayer : `index.html?appareil=course`.
 
 ## Elliptique (V3.1)
 - Mêmes séances qu'au vélo, Tabata compris ; la consigne reste la **résistance** 1-10 (pas de rampe).
@@ -19,6 +28,7 @@ le **tapis de course** arrive (V3.2), affiché « bientôt ».
 - `style.css` : mise en page paysage, gros chiffres
 - `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
 - `scene.js` : scène commune à tous les appareils : toile, outils de dessin des pièces, décor qui défile (plans, route, objets, spectateurs) et lignes de vitesse
+- `course.js` : module de l'appareil « tapis de course » (consignes Course / Récup, coureur provisoire)
 - `elliptique.js` : module de l'appareil « elliptique » (consignes bras et à reculons, machine et partenaire debout) ; il reprend les pièces du personnage de `velo.js`
 - `velo.js` : module de l'appareil « vélo » (terrains, tenue, animation et dessin du cycliste sur son vélo) ; il fournit `APPAREIL`, dont `APPAREIL.dessinerPartenaire` appelé par `scene.js`
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
@@ -92,11 +102,11 @@ python3 outils/generer_voix.py       # essai d'écoute, confirmation, puis tout 
 - `resistance` 1-10 : résistance relative, la même consigne pour tous les vélos (si absente, déduite du terrain)
 - `cadence`, `position` et `mains` (anciennes versions) sont ignorés : le cycliste choisit
 - `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
-- `appareil` (facultatif, au niveau de la séance) : `velo` ou `elliptique` ; une séance sans ce champ se joue sur tous les appareils
+- `appareil` (facultatif, au niveau de la séance) : `velo`, `elliptique` ou `course` ; une séance sans ce champ se joue sur tous les appareils
 - `bras` (elliptique) : `actifs` ou `jambes` ; `sens` (elliptique) : `avant` ou `arriere` ; s'ils sont absents, l'appli choisit ; le vélo les ignore
 
 ## Accueil
-- En haut : le choix de l'**appareil** (Vélo, Elliptique ; Course « bientôt »), retenu sur le téléphone.
+- En haut : le choix de l'**appareil** (Vélo, Elliptique, Course), retenu sur le téléphone.
 - Onglet **Intervalles** :
   - 40/20 (10 à 45 min) et Tabata (5 à 30 min) ;
   - huit séances types à durée fixe, « 10 × (1 min / 3 min) », etc. : effort en rouge, récupération en bleu ;

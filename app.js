@@ -1,5 +1,5 @@
 'use strict';
-/* Cardio Coach Intérieur — application (V3.1)
+/* Cardio Coach Intérieur — application (V3.2)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js et scene.js (communs), velo.js (appareil) et gabarits.js. */
 
@@ -57,6 +57,7 @@ const blocDe = (s) => etat.seance.blocs[s.bloc];
 // plus ce que l'appareil ajoute (elliptique : « jambes seules », « à reculons »).
 function infosParlees(s, ref) {
   const plus = APPAREIL.consigneParlee ? APPAREIL.consigneParlee(s, ref) : '';
+  if (APPAREIL.infosParlees) return APPAREIL.infosParlees(s, ref) + plus; // course : ni résistance ni vitesse
   if (s.libre) return 'à ton rythme' + plus;
   if (!ref || ref.libre || ref.resistance === s.resistance) return `résistance ${s.resistance}` + plus;
   return `${s.resistance > ref.resistance ? 'monte' : 'baisse'} la résistance à ${s.resistance}` + plus;
@@ -123,8 +124,9 @@ function majSegmentAffiche(i) {
   document.documentElement.style.setProperty('--int', COULEURS[s.intensite]);
   texte($('nom-seg'), nomSegEcran(s));
   // la seule consigne : la résistance (cardio : « À ton rythme ») ; le relief est le décor du partenaire
-  document.body.classList.toggle('libre', s.libre);
-  texte($('resistance'), s.libre ? 'À ton rythme' : String(s.resistance));
+  // course : pas de résistance ; « Course » ou « Récup » en gros, à la place du chiffre
+  document.body.classList.toggle('libre', s.libre || Boolean(APPAREIL.sansResistance));
+  texte($('resistance'), APPAREIL.consigneEcran ? APPAREIL.consigneEcran(s) : s.libre ? 'À ton rythme' : String(s.resistance));
   texte($('terrain'), APPAREIL.sousTitre(s));
 }
 
@@ -160,7 +162,8 @@ function demarrer() {
   montrer('entrainement');
   redimensionner();
   const s0 = etat.seance.segs[0];
-  coach.dire(`${tirer('accueil')} ${tirer('premier')} ${s0.nom}. ${majuscule(infosParlees(s0))}.`, { prioritaire: true });
+  const rappel = APPAREIL.rappelDepart ? ` ${APPAREIL.rappelDepart}` : ''; // course : la pince d'arrêt d'urgence
+  coach.dire(`${tirer('accueil')}${rappel} ${tirer('premier')} ${s0.nom}. ${majuscule(infosParlees(s0))}.`, { prioritaire: true });
   partenaire.dire('departSeance');
   banniere(`${s0.nom} · ${APPAREIL.resumeEcran(s0)}`);
   lancerDecompte('debut');
@@ -514,6 +517,10 @@ const choix = {
   surprise: null,                             // { graine, minutes } quand « Surprends-moi » a tiré une séance
 };
 if (!DUREES_CARDIO.includes(choix.dureeCardio)) choix.dureeCardio = 45;
+if (choix.perso.effort < (APPAREIL.dureeMinEffort || 0)) choix.perso.effort = APPAREIL.dureeMinEffort; // course : 30 s au moins
+// course : Personnaliser sans niveaux, et l'effort s'appelle « Course »
+document.body.classList.toggle('sans-niveaux', Boolean(APPAREIL.sansNiveaux));
+if (APPAREIL.nomEffort) $('perso-titre-effort').textContent = APPAREIL.nomEffort;
 if (!DUREES_SURPRISE.includes(choix.dureeSurprise)) choix.dureeSurprise = 30;
 
 function memoriserChoix() {
@@ -547,7 +554,7 @@ function remplirChoixSeance() {
   const groupe = (titre) => { const g = document.createElement('optgroup'); g.label = titre; sel.appendChild(g); return g; };
   sel.appendChild(new Option('🎲 Surprends-moi', 'surprise'));
   const g1 = groupe('Intervalles courts');
-  for (const id of ['40-20', 'tabata']) g1.appendChild(new Option(GABARITS[id].nom, id));
+  for (const id of APPAREIL.gabarits || ['40-20', 'tabata']) g1.appendChild(new Option(GABARITS[id].nom, id));
   const g2 = groupe('Séances types');
   for (const t of TYPES) g2.appendChild(new Option(GABARITS[t.id].nom, t.id));
   const g3 = groupe('À ta façon');
@@ -562,7 +569,7 @@ function remplirChoixSeance() {
     el.innerHTML = '';
     for (const v of valeurs) el.add(new Option(texteDe(v), v));
   };
-  remplir('perso-effort', PERSO_EFFORTS, dureeCourte);
+  remplir('perso-effort', PERSO_EFFORTS.filter((d) => d >= (APPAREIL.dureeMinEffort || 0)), dureeCourte);
   remplir('perso-recup', PERSO_RECUPS, dureeCourte);
   remplir('perso-nivEffort', Object.keys(NIVEAUX), (v) => NIVEAUX[v]);
   remplir('perso-nivRecup', Object.keys(APPAREIL.recups), (v) => NIVEAUX[v]);
@@ -814,7 +821,7 @@ $('choix-gabarit').addEventListener('change', (e) => {
   memoriserChoix();
   majChoixSeance();
 });
-// Choix de l'appareil (la course : « bientôt ») : la page se recharge avec l'appareil choisi, retenu pour la prochaine fois.
+// Choix de l'appareil : la page se recharge avec l'appareil choisi, retenu pour la prochaine fois.
 for (const b of $('choix-appareil').children) {
   b.classList.toggle('choisi', b.dataset.appareil === APPAREIL.id);
   b.addEventListener('click', () => {
