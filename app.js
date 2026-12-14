@@ -1,5 +1,5 @@
 'use strict';
-/* Cardio Coach Intérieur — application (V3.2)
+/* Cardio Coach Intérieur — application (V3.3)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js et scene.js (communs), velo.js (appareil) et gabarits.js. */
 
@@ -164,7 +164,7 @@ function demarrer() {
   const s0 = etat.seance.segs[0];
   const rappel = APPAREIL.rappelDepart ? ` ${APPAREIL.rappelDepart}` : ''; // course : la pince d'arrêt d'urgence
   coach.dire(`${tirer('accueil')}${rappel} ${tirer('premier')} ${s0.nom}. ${majuscule(infosParlees(s0))}.`, { prioritaire: true });
-  partenaire.dire('departSeance');
+  partenaire.dire(APPAREIL.momentDepart ? APPAREIL.momentDepart() : 'departSeance');
   banniere(`${s0.nom} · ${APPAREIL.resumeEcran(s0)}`);
   lancerDecompte('debut');
 }
@@ -333,7 +333,9 @@ function gererTemps() {
       etat.annoncees.add(i + 1);
       const bs = blocDe(suiv);
       coach.dire(`${tirer('prochaine')} ${nomBlocParle(bs)}. ${majuscule(infosParlees(suiv, s))}.`, { ton: tonSegment(suiv) });
-      if (estEffort(suiv)) partenaire.dire(estMontee(suiv) ? 'cote' : 'avantBloc');
+      const moment = APPAREIL.momentAvant ? APPAREIL.momentAvant(suiv, s) : null; // course, elliptique
+      if (moment) partenaire.dire(moment);
+      else if (estEffort(suiv)) partenaire.dire(estMontee(suiv) ? 'cote' : 'avantBloc');
       if (estMontee(suiv) && !estMontee(s)) placerObjet('objet-panneau-cote');
       banniere(`Ensuite : ${nomBlocEcran(bs)} · ${APPAREIL.resumeEcran(suiv)}`, Math.max(3, suiv.debut - etat.ecoule));
     }

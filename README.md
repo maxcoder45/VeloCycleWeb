@@ -36,6 +36,7 @@ ou **tapis de course** (V3.2).
 - `pieces.js` : ces illustrations converties pour l'animation ; généré par `python3 outils/svg_vers_js.py`, à relancer après chaque modification d'un SVG
 - `cardio.js` : ceinture cardio Bluetooth (service standard « Heart Rate ») : pouls affiché, témoin de connexion, reconnexion
 - `partenaire.js` : les phrases du partenaire (Antoine ou Sylvie), par moment, communes à tous les appareils : départ, avant un bloc, sprint, dernier, fin de bloc, récup…
+- `partenaire-elliptique.js` et `partenaire-course.js` : les phrases propres à l'elliptique et à la course (V3.3), dont leurs moments à eux : à reculons et jambes seules ; pince d'arrêt et passages course / récup
 - `partenaire-velo.js` : les phrases propres au vélo (côtes, plat et descentes, conseils de pédalage, et celles qui parlent de rouler ou de pédaler) ; ajoutées au tronc commun par `velo.js`
 - `voix/` : ces phrases enregistrées en MP3, leur liste `voix/manifeste.js` et la page d'écoute `voix/ecoute.html` ; générés par `outils/generer_voix.py` (voir plus bas)
 - `gabarits.js` : 40/20, Tabata, séances types « N × (effort / récup) », Personnaliser, Cardio et « Surprends-moi »
@@ -61,7 +62,8 @@ Astuce de test : `?x=20` fait défiler la séance 20 fois plus vite ; `?pouls=si
 - Case **Partenaire qui commente** à l'accueil. Ce qu'il dit s'affiche aussi dans le bandeau. À la fin, le nombre de commentaires joués (enregistrés, ou avec la voix du téléphone).
 
 ## Voix enregistrées du partenaire (edge-tts)
-Les phrases de `partenaire.js` et `partenaire-velo.js` sont enregistrées avec les voix neuronales de Microsoft (Antoine et Sylvie, français du Canada). À lancer sur un ordinateur relié à Internet :
+Depuis la V3.3, 80 phrases nouvelles (45 pour la course, 35 pour l'elliptique) attendent leur enregistrement : tant que leurs MP3 n'existent pas, le partenaire les dit avec la voix du téléphone.
+Les phrases de `partenaire.js` et des fichiers de chaque appareil (`partenaire-velo.js`, `partenaire-elliptique.js`, `partenaire-course.js`) sont enregistrées avec les voix neuronales de Microsoft (Antoine et Sylvie, français du Canada). À lancer sur un ordinateur relié à Internet :
 ```
 python3 -m pip install edge-tts      # une seule fois, avec le même Python que la ligne suivante
 winget install ffmpeg                # une seule fois (Mac : brew install ffmpeg)
@@ -71,7 +73,7 @@ python3 outils/generer_voix.py       # essai d'écoute, confirmation, puis tout 
 - Chaque phrase est **nettoyée** avec ffmpeg : silence coupé, basses inutiles retirées, compression douce de la voix, même volume pour toutes (−16 LUFS), limiteur contre la saturation. L'appli les joue telles quelles.
 - Le script écrit `voix/manifeste.js`, la page d'écoute `voix/ecoute.html` (toutes les phrases, Antoine et Sylvie côte à côte) et change lui-même le `?v=` du manifeste dans `index.html`. Il reste à pousser `voix/` et `index.html`.
 - `--refaire CF17` refait une phrase (par son code ou son texte) ; `--tout` refait tout ; `--voix sylvie` une seule voix.
-- Après une modification de `partenaire.js` ou `partenaire-velo.js`, le relancer : seules les phrases nouvelles ou modifiées sont enregistrées, les fichiers inutiles sont supprimés.
+- Après une modification d'un de ces fichiers, le relancer : seules les phrases nouvelles ou modifiées sont enregistrées, les fichiers inutiles sont supprimés.
 - Sans enregistrements, le partenaire parle avec la voix du téléphone.
 
 ## Pendant la séance

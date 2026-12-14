@@ -25,7 +25,7 @@ APPAREILS.course = {
   },
   niveaux: APPAREILS.velo.niveaux,
   recups: APPAREILS.velo.recups,
-  phrases: typeof PHRASES_COURSE !== 'undefined' ? PHRASES_COURSE : {},
+  phrases: PHRASES_COURSE, // partenaire-course.js
   rappelDepart: "Branche la pince d'arrêt d'urgence de ton tapis avant de partir.",
   vitesseDecor: 0.85, // un coureur va environ trois fois moins vite qu'un cycliste : le décor défile deux fois moins vite
   vent: 0.5,
@@ -57,6 +57,13 @@ APPAREILS.course = {
     if (s.libre) return 'à ton rythme';
     if (estEffort(s)) return 'on court';
     return s.intensite === 'recup' ? 'marche rapide ou footing léger' : 'footing léger';
+  },
+  // Moments propres au tapis : la pince au départ, et avant chaque changement de vitesse.
+  momentDepart: () => (auHasard(0.5) ? 'pince' : 'departSeance'),
+  momentAvant(suiv, s) {
+    if (estEffort(suiv) && !estEffort(s)) return auHasard(0.5) ? 'passageCourse' : 'avantBloc';
+    if (estEffort(s) && !estEffort(suiv) && auHasard(0.4)) return 'passageRecup';
+    return null;
   },
   poseCible: (s) => poseCoureur(s),
   dessinerPartenaire: (angle) => dessinerCoureur(angle),

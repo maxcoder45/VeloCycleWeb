@@ -12,7 +12,8 @@ Utilisation, depuis la racine du dépôt :
     python3 outils/generer_voix.py --voix sylvie      # une seule voix
     python3 outils/generer_voix.py --oui              # sans essai ni confirmation
 
-Les phrases viennent de partenaire.js (tronc commun) et de partenaire-velo.js. Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
+Les phrases viennent de partenaire.js (tronc commun) et des fichiers de chaque appareil (partenaire-velo.js,
+partenaire-elliptique.js, partenaire-course.js). Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
 début et à la fin, basses inutiles retirées, compression douce de la voix, puis volume mis au même niveau
 pour toutes les phrases (mesure EBU R128) avec un limiteur qui empêche toute saturation. Le script écrit ensuite voix/manifeste.js (la liste pour l'appli), la page
 d'écoute voix/ecoute.html, et change le numéro ?v= du manifeste dans index.html.
@@ -68,7 +69,7 @@ SORTIE = ['-ar', '24000', '-ac', '1', '-c:a', 'libmp3lame', '-q:a', '3']
 
 
 # Tronc commun d'abord, puis les phrases de chaque appareil (mêmes catégories : les listes s'ajoutent).
-FICHIERS_PHRASES = ['partenaire.js', 'partenaire-velo.js']
+FICHIERS_PHRASES = ['partenaire.js', 'partenaire-velo.js', 'partenaire-elliptique.js', 'partenaire-course.js']
 
 
 def lire_phrases():

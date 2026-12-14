@@ -20,9 +20,10 @@ APPAREILS.elliptique = {
   },
   niveaux: APPAREILS.velo.niveaux,
   recups: APPAREILS.velo.recups,
-  // En attendant les phrases de l'elliptique (V3.3) : les côtes, et le plat et les descentes
-  // qui ne parlent pas de rouler. Les autres phrases du vélo ne sont pas dites.
+  // Ses phrases (partenaire-elliptique.js), plus les côtes du vélo, et le plat et les descentes
+  // qui ne parlent pas de rouler.
   phrases: {
+    ...PHRASES_ELLIPTIQUE,
     cote: PHRASES_VELO.cote,
     platDescente: PHRASES_VELO.platDescente.filter((p) => !['PD5', 'PD6', 'PD7'].includes(p.id)),
   },
@@ -64,6 +65,12 @@ APPAREILS.elliptique = {
       }
     }
     for (const s of seance.segs) { s.bras = s.bras || 'actifs'; s.sens = s.sens || 'avant'; }
+  },
+  // Moments propres : passage à reculons, bloc en jambes seules.
+  momentAvant(suiv, s) {
+    if (suiv.sens === 'arriere' && s.sens !== 'arriere') return 'reculons';
+    if (estEffort(suiv) && suiv.bras === 'jambes' && auHasard(0.7)) return 'jambesSeules';
+    return null;
   },
   poseCible: (s) => poseElliptique(s),
   dessinerPartenaire: (angle) => dessinerElliptique(angle),
