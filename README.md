@@ -3,14 +3,23 @@
 
 
 Page web (HTML + JavaScript, sans framework) qui guide une séance d'entraînement à l'intérieur,
-téléphone en paysage sur l'appareil. L'appareil se choisit à l'accueil : **vélo** stationnaire pour l'instant ;
-l'**elliptique** et le **tapis de course** arrivent (V3.1 et V3.2), affichés « bientôt ».
+téléphone en paysage sur l'appareil. L'appareil se choisit à l'accueil : **vélo** stationnaire ou **elliptique** (V3.1) ;
+le **tapis de course** arrive (V3.2), affiché « bientôt ».
+
+## Elliptique (V3.1)
+- Mêmes séances qu'au vélo, Tabata compris ; la consigne reste la **résistance** 1-10 (pas de rampe).
+- **Bras actifs** (poignées mobiles) à chaque effort, sauf un bloc d'effort sur trois en **jambes seules** (mains sur les poignées fixes).
+- **À reculons** : une étape d'endurance de 2 min ou plus sur deux (hors répétitions), par exemple l'échauffement progressif.
+- L'annonceur le dit (« monte la résistance à 7, bras actifs », « à reculons », « on repart vers l'avant ») ; l'écran l'affiche sous la résistance.
+- Partenaire provisoire : les pièces du cycliste, debout sur les pédales, les pieds sur une ellipse, avec une casquette ; la machine est dessinée en traits. En attendant ses propres phrases (V3.3), il dit les phrases communes, celles des côtes, et du plat et des descentes qui ne parlent pas de rouler.
+- Pour l'essayer sans changer le choix de l'accueil : `index.html?appareil=elliptique`.
 
 ## Fichiers
 - `index.html` : les écrans (accueil, entraînement, fin)
 - `style.css` : mise en page paysage, gros chiffres
 - `moteur.js` : moteur commun, indépendant de l'appareil (bips, voix et phrases variées, lecture des séances, écran allumé, plein écran) ; réutilisable par une autre page
 - `scene.js` : scène commune à tous les appareils : toile, outils de dessin des pièces, décor qui défile (plans, route, objets, spectateurs) et lignes de vitesse
+- `elliptique.js` : module de l'appareil « elliptique » (consignes bras et à reculons, machine et partenaire debout) ; il reprend les pièces du personnage de `velo.js`
 - `velo.js` : module de l'appareil « vélo » (terrains, tenue, animation et dessin du cycliste sur son vélo) ; il fournit `APPAREIL`, dont `APPAREIL.dessinerPartenaire` appelé par `scene.js`
 - `illustrations/` : le cycliste (femme, homme) et le vélo en SVG, en pièces articulées avec leurs pivots
 - `illustrations/decor.svg` (plans du décor, objets du bord de la route) et `illustrations/effets.svg` (lignes de voix, goutte, souffle, vitesse, bidon), `illustrations/mains.svg` (mains au guidon, pouce levé) ; les bouches sont dans `homme.svg` et `femme.svg`
@@ -83,9 +92,11 @@ python3 outils/generer_voix.py       # essai d'écoute, confirmation, puis tout 
 - `resistance` 1-10 : résistance relative, la même consigne pour tous les vélos (si absente, déduite du terrain)
 - `cadence`, `position` et `mains` (anciennes versions) sont ignorés : le cycliste choisit
 - `repeter` : bloc répété, affiché « Effort 1/4 », « Effort 2/4 »…
+- `appareil` (facultatif, au niveau de la séance) : `velo` ou `elliptique` ; une séance sans ce champ se joue sur tous les appareils
+- `bras` (elliptique) : `actifs` ou `jambes` ; `sens` (elliptique) : `avant` ou `arriere` ; s'ils sont absents, l'appli choisit ; le vélo les ignore
 
 ## Accueil
-- En haut : le choix de l'**appareil** (Vélo ; Elliptique et Course « bientôt »), retenu sur le téléphone.
+- En haut : le choix de l'**appareil** (Vélo, Elliptique ; Course « bientôt »), retenu sur le téléphone.
 - Onglet **Intervalles** :
   - 40/20 (10 à 45 min) et Tabata (5 à 30 min) ;
   - huit séances types à durée fixe, « 10 × (1 min / 3 min) », etc. : effort en rouge, récupération en bleu ;

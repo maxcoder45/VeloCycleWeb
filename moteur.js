@@ -1,7 +1,7 @@
 'use strict';
 /* Moteur commun — indépendant de l'appareil.
    Outils, bips, coach vocale, phrases communes, lecture des séances (blocs et répétitions),
-   écran toujours allumé et plein écran. Le module de l'appareil (velo.js) fournit APPAREIL :
+   écran toujours allumé et plein écran. Le module de l'appareil choisi (velo.js, elliptique.js) fournit APPAREIL :
    terrains, conseils de forme et animation. Ce fichier peut servir à d'autres pages. */
 
 /* ============================================================
@@ -69,6 +69,9 @@ function normaliserSegment(s) {
     libre: Boolean(s.libre), // cardio : pas de consigne d'effort ni de résistance
     // (les anciens champs « cadence » et « position » sont ignorés : le cycliste choisit)
     intensite: s.intensite,
+    // elliptique : « bras » (actifs ou jambes) et « sens » (avant ou arriere) ; ignorés par le vélo
+    bras: s.bras === 'jambes' ? 'jambes' : s.bras === 'actifs' ? 'actifs' : null,
+    sens: s.sens === 'arriere' ? 'arriere' : s.sens === 'avant' ? 'avant' : null,
   };
   seg.intensite = intensite(seg);
   return seg;
@@ -93,6 +96,10 @@ function deplier(liste, sortie) {
 
 function preparerSeance(json) {
   if (!json || !Array.isArray(json.segments)) throw new Error('Le fichier doit contenir une liste « segments ».');
+  // champ facultatif « appareil » : une séance prévue pour un seul appareil ; sans ce champ, elle va sur tous
+  if (json.appareil && APPAREILS[json.appareil] && json.appareil !== APPAREIL.id) {
+    throw new Error(`Cette séance est prévue pour : ${APPAREILS[json.appareil].nom}.`);
+  }
   const segs = [];
   const blocs = [];
   json.segments.forEach((item) => {
@@ -131,12 +138,14 @@ function preparerSeance(json) {
   for (const b of blocs) { b.debut = segs[b.premier].debut; b.fin = segs[b.dernier].fin; }
   let dernierEffort = -1;
   segs.forEach((s, i) => { if (estEffort(s)) dernierEffort = i; });
-  return {
+  const seance = {
     nom: String(json.nom || 'Séance'),
     type: json.type === 'cardio' ? 'cardio' : 'hiit',
     description: String(json.description || ''),
     segs, blocs, total: t, dernierEffort, source: json,
   };
+  if (APPAREIL.varier) APPAREIL.varier(seance); // l'appareil ajoute ses variantes (elliptique : bras, à reculons)
+  return seance;
 }
 
 /* ============================================================
@@ -263,7 +272,11 @@ const enregistrements = {
   tampons: new Map(),      // fichier → AudioBuffer prêt à jouer
   enCours: new Set(),
   tous: () => (typeof CLIPS !== 'undefined' && Array.isArray(CLIPS) ? CLIPS : []),
-  liste(cat) { return this.tous().filter((c) => c.c === cat && c.v === this.voix); },
+  // seulement les phrases de l'appareil choisi (tronc commun + son fichier) : pas de « on roule » sur le tapis
+  liste(cat) {
+    const ids = new Set((PARTENAIRE[cat] || []).map((e) => e.id));
+    return this.tous().filter((c) => c.c === cat && c.v === this.voix && ids.has(c.id));
+  },
   async charger(c) {
     const ctx = contexteAudio();
     if (!ctx || this.tampons.has(c.f) || this.enCours.has(c.f)) return;

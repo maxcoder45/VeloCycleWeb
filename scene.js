@@ -1,7 +1,9 @@
 'use strict';
 /* Scène commune à tous les appareils (Canvas 2D) : toile et outils de dessin des pièces,
    décor qui défile (ciel, plans, route, objets du bord, spectateurs) et cadrage du partenaire.
-   Le module de l'appareil (velo.js…) fournit APPAREIL.dessinerPartenaire(angle), SOL et l'état anim. */
+   Chaque module d'appareil (velo.js, elliptique.js) s'inscrit dans APPAREILS ; app.js choisit APPAREIL.
+   Le module fournit APPAREIL.dessinerPartenaire(angle) ; SOL et l'état anim viennent de velo.js. */
+const APPAREILS = {};
 
 const scene = $('scene');
 let g = scene.getContext('2d'); // contexte courant (échangé pour l'aperçu de la tenue)
@@ -132,7 +134,8 @@ function placerSpectateurs() {
 
 function dessinerScene(largeur, hauteur, avecDecor = true) {
   // avec décor : écran d'entraînement ; sans décor : petit aperçu de la tenue, cadré serré
-  const ech = avecDecor ? Math.min(largeur / 300, hauteur / 255) : Math.min(largeur / 190, hauteur / 185);
+  // (un appareil plus haut que le vélo, comme l'elliptique, se dessine un peu plus petit : APPAREIL.zoom)
+  const ech = (avecDecor ? Math.min(largeur / 300, hauteur / 255) : Math.min(largeur / 190, hauteur / 185)) * (APPAREIL.zoom ?? 1);
   // vélo centré (il s'étend de -75 à +95 autour du pédalier), quelle que soit la largeur de la scène
   const ox = avecDecor ? largeur / 2 - 10 * ech : largeur * 0.42, oy = hauteur * (avecDecor ? 0.66 : 0.78);
   if (avecDecor) {

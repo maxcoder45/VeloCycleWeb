@@ -1,5 +1,5 @@
 'use strict';
-/* Cardio Coach Intérieur — application (V3.0)
+/* Cardio Coach Intérieur — application (V3.1)
    Déroulement de la séance, écran d'entraînement, pause, accueil et réglages.
    S'appuie sur moteur.js et scene.js (communs), velo.js (appareil) et gabarits.js. */
 
@@ -17,6 +17,9 @@ const CLE = {
   silhouette: 'velo.silhouette', cheveux: 'velo.cheveux', partenaire: 'velo.partenaire',
   appareil: 'velo.appareil', // les clés gardent le préfixe « velo. » : les réglages déjà faits sont conservés
 };
+// L'appareil choisi à l'accueil (?appareil=elliptique dans l'adresse pour l'essayer) ; le vélo par défaut.
+const APPAREIL = APPAREILS[PARAMS.get('appareil')] || APPAREILS[localStorage.getItem(CLE.appareil)] || APPAREILS.velo;
+ajouterPhrases(APPAREIL.phrases); // phrases du partenaire propres à cet appareil
 const PAUSE_COURTE = 30; // s : en dessous, la reprise est immédiate, sans décompte
 const APPUI_LONG = 500;  // ms : appui long pour mettre en pause
 const APPUI_QUITTER = 1000; // ms : appui long sur « Quitter »
@@ -50,11 +53,13 @@ const blocDe = (s) => etat.seance.blocs[s.bloc];
 /* ============================================================
    Textes
    ============================================================ */
-// Ce que dit l'annonceur d'une étape : seulement la résistance (« monte la résistance à 8 »).
+// Ce que dit l'annonceur d'une étape : la résistance (« monte la résistance à 8 »),
+// plus ce que l'appareil ajoute (elliptique : « jambes seules », « à reculons »).
 function infosParlees(s, ref) {
-  if (s.libre) return 'à ton rythme';
-  if (!ref || ref.libre || ref.resistance === s.resistance) return `résistance ${s.resistance}`;
-  return `${s.resistance > ref.resistance ? 'monte' : 'baisse'} la résistance à ${s.resistance}`;
+  const plus = APPAREIL.consigneParlee ? APPAREIL.consigneParlee(s, ref) : '';
+  if (s.libre) return 'à ton rythme' + plus;
+  if (!ref || ref.libre || ref.resistance === s.resistance) return `résistance ${s.resistance}` + plus;
+  return `${s.resistance > ref.resistance ? 'monte' : 'baisse'} la résistance à ${s.resistance}` + plus;
 }
 const estMontee = (s) => Boolean(s) && s.terrain.startsWith('montee');
 const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -120,7 +125,7 @@ function majSegmentAffiche(i) {
   // la seule consigne : la résistance (cardio : « À ton rythme ») ; le relief est le décor du partenaire
   document.body.classList.toggle('libre', s.libre);
   texte($('resistance'), s.libre ? 'À ton rythme' : String(s.resistance));
-  texte($('terrain'), s.libre ? 'Cardio' : APPAREIL.terrains[s.terrain].nom);
+  texte($('terrain'), APPAREIL.sousTitre(s));
 }
 
 let minuterieBanniere = null;
@@ -149,7 +154,7 @@ function demarrer() {
   Object.assign(anim, { rpm: 0, angle: 0, defil: 0 });
   construireListe();
   majSegmentAffiche(0);
-  anim.cible = poseCible(etat.seance.segs[0]);
+  anim.cible = APPAREIL.poseCible(etat.seance.segs[0]);
   Object.assign(anim.pose, anim.cible);
   reveillerPartenaire(anim.cible.charge);
   montrer('entrainement');
@@ -157,7 +162,7 @@ function demarrer() {
   const s0 = etat.seance.segs[0];
   coach.dire(`${tirer('accueil')} ${tirer('premier')} ${s0.nom}. ${majuscule(infosParlees(s0))}.`, { prioritaire: true });
   partenaire.dire('departSeance');
-  banniere(`${s0.nom} · ${resumeEcran(s0)}`);
+  banniere(`${s0.nom} · ${APPAREIL.resumeEcran(s0)}`);
   lancerDecompte('debut');
 }
 
@@ -274,7 +279,7 @@ function debutSegment(i) {
   const nouveauBloc = !prec || prec.bloc !== s.bloc;
   etat.faits = new Set();
   majSegmentAffiche(i);
-  anim.cible = poseCible(s);
+  anim.cible = APPAREIL.poseCible(s);
   if (i > 0 && etat.ecoule - s.debut < 0.5) bipDepart();
 
   let cat = null;
@@ -298,7 +303,7 @@ function debutSegment(i) {
     else if (auHasard(0.25)) cat = s.intensite === 'sprint' && !estMontee(s) ? 'sprint' : 'departEffort';
   }
   if (cat) partenaire.dire(cat);
-  if (nouveauBloc && i > 0) banniere(s.message || `${nomBlocEcran(b)} · ${resumeEcran(s)}`);
+  if (nouveauBloc && i > 0) banniere(s.message || `${nomBlocEcran(b)} · ${APPAREIL.resumeEcran(s)}`);
 }
 
 // Appelée à chaque image pendant la course.
@@ -327,12 +332,12 @@ function gererTemps() {
       coach.dire(`${tirer('prochaine')} ${nomBlocParle(bs)}. ${majuscule(infosParlees(suiv, s))}.`, { ton: tonSegment(suiv) });
       if (estEffort(suiv)) partenaire.dire(estMontee(suiv) ? 'cote' : 'avantBloc');
       if (estMontee(suiv) && !estMontee(s)) placerObjet('objet-panneau-cote');
-      banniere(`Ensuite : ${nomBlocEcran(bs)} · ${resumeEcran(suiv)}`, Math.max(3, suiv.debut - etat.ecoule));
+      banniere(`Ensuite : ${nomBlocEcran(bs)} · ${APPAREIL.resumeEcran(suiv)}`, Math.max(3, suiv.debut - etat.ecoule));
     }
   }
   // Dans un bloc : bandeau « Ensuite » dans les dernières secondes, sans voix
   if (suiv && suiv.bloc === s.bloc && s.duree >= 8 && reste <= 5 && une('ensuite')) {
-    banniere(`Ensuite : ${nomSegEcran(suiv)} · ${resumeEcran(suiv)}`, 5);
+    banniere(`Ensuite : ${nomSegEcran(suiv)} · ${APPAREIL.resumeEcran(suiv)}`, 5);
   }
 
   // Décompte 3-2-1 en bips
@@ -809,14 +814,13 @@ $('choix-gabarit').addEventListener('change', (e) => {
   memoriserChoix();
   majChoixSeance();
 });
-// Choix de l'appareil : seul le vélo existe pour l'instant (elliptique et course : « bientôt »).
-// Un autre appareil rechargera la page avec son module ; le choix est retenu pour la prochaine fois.
+// Choix de l'appareil (la course : « bientôt ») : la page se recharge avec l'appareil choisi, retenu pour la prochaine fois.
 for (const b of $('choix-appareil').children) {
   b.classList.toggle('choisi', b.dataset.appareil === APPAREIL.id);
   b.addEventListener('click', () => {
     if (b.disabled || b.dataset.appareil === APPAREIL.id) return;
     localStorage.setItem(CLE.appareil, b.dataset.appareil);
-    location.reload();
+    location.replace(location.pathname); // sans « ?appareil= » dans l'adresse, qui l'emporterait
   });
 }
 localStorage.setItem(CLE.appareil, APPAREIL.id);

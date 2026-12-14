@@ -4,7 +4,7 @@
    La toile, les outils de dessin et le décor sont dans scene.js, commun à tous les appareils.
    Les autres appareils (elliptique, tapis) fourniront un fichier du même modèle. */
 
-const APPAREIL = {
+APPAREILS.velo = {
   id: 'velo',
   nom: 'Vélo',
   delaiAnnonce: 10, // secondes : annonce de l'étape suivante avant le changement
@@ -26,12 +26,14 @@ const APPAREIL = {
     facile:  { effort: 2, resistance: 2, terrain: 'plat' },
     soutenu: { effort: 5, resistance: 4, terrain: 'plat' },
   },
+  phrases: PHRASES_VELO, // phrases du partenaire propres au vélo (partenaire-velo.js)
+  vitesseDecor: 1.6,     // défilement de la route par tour de pédale et par seconde
+  // Version courte pour l'écran (« Résistance 8 ») et ligne sous la résistance (le terrain)
+  resumeEcran: (s) => (s.libre ? 'à ton rythme' : `Résistance ${s.resistance}`),
+  sousTitre: (s) => (s.libre ? 'Cardio' : APPAREIL.terrains[s.terrain].nom),
+  poseCible: (s) => poseCycliste(s),
   dessinerPartenaire: (angle) => dessinerCycliste(angle), // appelé par scene.js, dans le repère du vélo
 };
-ajouterPhrases(PHRASES_VELO); // phrases du partenaire propres au vélo (partenaire-velo.js)
-
-// Version courte pour l'écran (« Résistance 8 »)
-const resumeEcran = (s) => (s.libre ? 'à ton rythme' : `Résistance ${s.resistance}`);
 
 // Le partenaire roule à sa façon : il se lève dans les côtes dures, et sa cadence suit l'effort et le relief.
 // (Ce n'est pas une consigne : le cycliste fait comme il veut.)
@@ -99,7 +101,7 @@ function priseProche(x, y) {
 const L = { cuisse: 52, tibia: 47, bras: 31, avantBras: 30, tronc: 50, manivelle: 17 };
 const SOL = VELO.roueArr[1] + VELO.rayon; // y de la route
 
-function poseCible(s) {
+function poseCycliste(s) {
   const debout = partenaireDebout(s);
   // assis : genou à environ 150° en bas du coup de pédale, coudes à environ 150° (bras presque tendus)
   let hx = -22, hy = -86, allonge = 0.97; // allonge : distance épaule-main / longueur du bras tendu
@@ -159,12 +161,15 @@ function majAnim(dt, enCours) {
   if (enCours) {
     // Cadence : transition progressive, puis rotation calculée sur le temps réel.
     anim.rpm += (c.rpm - anim.rpm) * (1 - Math.exp(-dt / 1.2));
-    anim.angle += (anim.rpm / 60) * 2 * Math.PI * dt;
-    anim.defil += anim.rpm * 1.6 * dt; // la route (et les roues) suivent la cadence
+    anim.angle += (c.sens || 1) * (anim.rpm / 60) * 2 * Math.PI * dt; // sens -1 : à reculons (elliptique)
+    anim.defil += anim.rpm * APPAREIL.vitesseDecor * dt; // la route (et les roues) suivent la cadence
   }
   const k = 1 - Math.exp(-dt * 3);
   const p = anim.pose;
-  for (const cle of ['hx', 'hy', 'allonge', 'mx', 'my', 'debout', 'sprint']) p[cle] += (c[cle] - p[cle]) * k;
+  // toutes les grandeurs de la pose glissent vers la cible (celles de l'appareil comprises)
+  for (const [cle, val] of Object.entries(c)) {
+    if (typeof val === 'number' && !['pente', 'rpm', 'charge'].includes(cle)) p[cle] = (p[cle] ?? val) + (val - (p[cle] ?? val)) * k;
+  }
   p.pente += (c.pente - p.pente) * (1 - Math.exp(-dt * 1.5));
   p.couleur = p.couleur.map((v, j) => v + (c.couleur[j] - v) * k);
   majVie(dt, enCours);
@@ -177,7 +182,7 @@ function majVie(dt, enCours) {
     // environ 2 min d'effort maximal pour être « vidé », 1 min 30 de récupération pour s'en remettre
     v.fatigue += v.charge > 0.6 ? dt * (v.charge - 0.55) / 50 : -dt * (0.6 - v.charge) / 35;
     v.fatigue = Math.min(1, Math.max(0, v.fatigue));
-    v.route += anim.rpm * 1.6 * dt;
+    v.route += anim.rpm * APPAREIL.vitesseDecor * dt;
   }
   // la voix : attaque rapide, relâche un peu plus lente (la tête ne tremble pas)
   const niveau = typeof partenaire !== 'undefined' ? partenaire.niveauVoix() : 0;
@@ -456,8 +461,8 @@ function simulerQueue(q, base, dt, p) {
     q.prec = q.pts.map((v) => [...v]);
   }
   dt = Math.min(dt, 1 / 30);
-  const vent = 380 + 4.5 * anim.rpm + 400 * p.sprint;        // la vitesse pousse les cheveux vers l'arrière
-  const rebond = Math.sin(anim.angle * 2) * (240 + 520 * p.debout + 420 * p.sprint); // coup de pédale
+  const vent = (380 + 4.5 * anim.rpm + 400 * p.sprint) * (APPAREIL.vent ?? 1); // la vitesse pousse les cheveux vers l'arrière
+  const rebond = Math.sin(anim.angle * 2) * (240 + 520 * (p.debout || 0) + 420 * (p.sprint || 0)); // coup de pédale
   const ax = -vent, ay = 300 + rebond;
   q.pts[0] = [...base];
   for (let i = 1; i < N; i++) {
@@ -512,7 +517,7 @@ function dessinerApercuTenue() {
   g = c.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, r.width, r.height);
-  anim.cible = poseCible(normaliserSegment({ effort: 6 }));
+  anim.cible = APPAREIL.poseCible(normaliserSegment({ effort: 6 }));
   Object.assign(anim.pose, anim.cible);
   anim.angle = 0.6;
   dessinerScene(r.width, r.height, false);
