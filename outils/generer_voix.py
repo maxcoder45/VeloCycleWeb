@@ -11,6 +11,7 @@ Utilisation, depuis la racine du dépôt :
     python3 outils/generer_voix.py --tout             # refait tout
     python3 outils/generer_voix.py --voix sylvie      # une seule voix
     python3 outils/generer_voix.py --oui              # sans essai ni confirmation
+    python3 outils/generer_voix.py --essai-annonceur  # écouter les voix candidates pour l'annonceur
 
 Les phrases viennent de partenaire.js (tronc commun) et des fichiers de chaque appareil (partenaire-velo.js,
 partenaire-elliptique.js, partenaire-course.js). Chaque enregistrement est nettoyé avec ffmpeg : silence coupé au
@@ -182,6 +183,111 @@ Pour refaire une phrase : <code>python3 outils/generer_voix.py --refaire CODE</c
 """, encoding='utf-8')
 
 
+# ---------- Essai des voix candidates pour l'annonceur (V3.4) ----------
+# L'annonceur aura une voix d'homme et une voix de femme, autres qu'Antoine et Sylvie (le partenaire).
+CANDIDATES = [
+    ('Thierry', 'Homme · Québec', 'fr-CA-ThierryNeural'),
+    ('Jean', 'Homme · Québec', 'fr-CA-JeanNeural'),
+    ('Henri', 'Homme · France', 'fr-FR-HenriNeural'),
+    ('Fabrice', 'Homme · Suisse', 'fr-CH-FabriceNeural'),
+    ('Gérard', 'Homme · Belgique', 'fr-BE-GerardNeural'),
+    ('Denise', 'Femme · France', 'fr-FR-DeniseNeural'),
+    ('Vivienne', 'Femme · France', 'fr-FR-VivienneMultilingualNeural'),
+    ('Ariane', 'Femme · Suisse', 'fr-CH-ArianeNeural'),
+    ('Charline', 'Femme · Belgique', 'fr-BE-CharlineNeural'),
+]
+# Phrases d'essai : dites d'un seul tenant, sauf « assemble » : des morceaux enregistrés à part puis
+# enchaînés, comme l'appli le fera (les annonces changent avec la séance).
+PHRASES_ANNONCEUR = [
+    ('depart', 'Départ', ['Bonne séance. Première étape : Échauffement. Résistance 3.']),
+    ('entier', 'Annonce, phrase entière', ['Ensuite : Côte, 5 fois 40 secondes. Monte la résistance à 8, bras actifs.']),
+    ('assemble', 'Même annonce, en morceaux', ['Ensuite :', 'Côte,', '5 fois', '40 secondes.', 'Monte la résistance à 8,', 'bras actifs.']),
+    ('course', 'Course', ['La suite : Course, 6 fois 1 minute. On court.']),
+    ('d15', 'Fin d\'effort', ['Dernières 15 secondes.']),
+    ('pince', 'Tapis', ["Branche la pince d'arrêt d'urgence de ton tapis avant de partir."]),
+]
+DOSSIER_ESSAI_ANNONCEUR = RACINE / 'outils' / 'essai-annonceur'
+
+
+def pause_apres(morceau):
+    """Silence entre deux morceaux, selon la ponctuation (en secondes)."""
+    return 0.32 if morceau.endswith(('.', '!', '?')) else 0.16 if morceau.endswith((',', ':')) else 0.06
+
+
+async def essai_annonceur():
+    import edge_tts
+    dossier = DOSSIER_ESSAI_ANNONCEUR
+    shutil.rmtree(dossier, ignore_errors=True)
+    dossier.mkdir(parents=True)
+    limite = asyncio.Semaphore(4)
+
+    async def morceau(texte, code_voix, sortie):
+        async with limite:
+            with tempfile.TemporaryDirectory() as tmp:
+                brut = Path(tmp) / 'brut.mp3'
+                for essai in range(3):
+                    try:
+                        await edge_tts.Communicate(texte, code_voix).save(str(brut))
+                        break
+                    except Exception as e:
+                        if essai == 2:
+                            raise SystemExit(f'Échec pour « {texte} » ({code_voix}) : {e}')
+                        await asyncio.sleep(2)
+                await asyncio.to_thread(nettoyer, brut, sortie)
+
+    async def une_phrase(nom, code_voix, cle, morceaux):
+        sortie = dossier / f'{slug(nom)}-{cle}.mp3'
+        if len(morceaux) == 1:
+            await morceau(morceaux[0], code_voix, sortie)
+        else:
+            parts = [dossier / f'{slug(nom)}-{cle}-{i}.mp3' for i in range(len(morceaux))]
+            await asyncio.gather(*(morceau(m, code_voix, f) for m, f in zip(morceaux, parts)))
+            # enchaînement avec de courts silences, comme dans l'appli
+            entrees, filtres = [], []
+            for i, (m, f) in enumerate(zip(morceaux, parts)):
+                entrees += ['-i', str(f)]
+                filtres.append(f'[{i}]apad=pad_dur={pause_apres(m) if i < len(parts) - 1 else 0}[a{i}]')
+            chaine = ';'.join(filtres) + ';' + ''.join(f'[a{i}]' for i in range(len(parts))) + f'concat=n={len(parts)}:v=0:a=1'
+            await asyncio.to_thread(ffmpeg, *entrees, '-filter_complex', chaine, *SORTIE, str(sortie))
+            for f in parts:
+                f.unlink()
+        print(f'  {nom} : {" ".join(morceaux)}')
+        return sortie
+
+    print(f"Essai de l'annonceur : {len(CANDIDATES)} voix × {len(PHRASES_ANNONCEUR)} phrases…")
+    await asyncio.gather(*(une_phrase(nom, code, cle, morceaux)
+                           for nom, _, code in CANDIDATES for cle, _, morceaux in PHRASES_ANNONCEUR))
+
+    entetes = ''.join(f'<th>{html.escape(titre)}<div class="t">{html.escape(" ".join(m))}</div></th>'
+                      for _, titre, m in PHRASES_ANNONCEUR)
+    lignes = ''.join(
+        f'<tr><td class="nom"><b>{html.escape(nom)}</b><div class="t">{html.escape(genre)}</div></td>'
+        + ''.join(f'<td><audio controls preload="none" src="{slug(nom)}-{cle}.mp3"></audio></td>' for cle, _, _ in PHRASES_ANNONCEUR)
+        + '</tr>' for nom, genre, _ in CANDIDATES)
+    page = dossier / 'ecoute.html'
+    page.write_text(f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardio Coach Intérieur · voix de l'annonceur</title>
+<style>
+body {{ font-family: system-ui, sans-serif; background: #0d1424; color: #e8edf7; margin: 2rem; }}
+table {{ border-collapse: collapse; }}
+th {{ text-align: left; padding: .4rem; color: #8fa0c2; vertical-align: bottom; min-width: 11rem; }}
+td {{ padding: .4rem; border-top: 1px solid #22304d; }}
+.t {{ font-weight: 400; font-size: .8rem; color: #8fa0c2; }}
+td.nom {{ white-space: nowrap; }}
+audio {{ width: 11rem; height: 34px; }}
+</style></head><body>
+<h1>Voix de l'annonceur : essai</h1>
+<p>Choisis une voix d'homme et une voix de femme. Compare surtout « phrase entière » et « en morceaux » :
+l'appli assemblera les annonces à partir de morceaux.</p>
+<table><tr><th></th>{entetes}</tr>{lignes}</table>
+</body></html>
+""", encoding='utf-8')
+    print(f'\nÉcoute l\'essai dans ton navigateur : {page}')
+    webbrowser.open(page.as_uri())
+    print("Ce dossier d'essai n'est pas à pousser (il est ignoré par git).")
+
+
 def demander(question):
     try:
         return input(question).strip().lower() in ('o', 'oui', 'y', 'yes')
@@ -223,7 +329,12 @@ async def main():
     p.add_argument('--refaire', nargs='+', metavar='PHRASE', help='codes (ex. CF17) ou textes des phrases à refaire')
     p.add_argument('--tout', action='store_true', help='refaire toutes les phrases')
     p.add_argument('--oui', action='store_true', help="sans essai d'écoute ni confirmation")
+    p.add_argument('--essai-annonceur', action='store_true', help="enregistre un essai des voix candidates pour l'annonceur")
     args = p.parse_args()
+    if args.essai_annonceur:
+        verifier_outils()
+        await essai_annonceur()
+        return
     voix = [v.strip() for v in args.voix.split(',') if v.strip()]
     for v in voix:
         if v not in VOIX:
